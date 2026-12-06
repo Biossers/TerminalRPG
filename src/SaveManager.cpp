@@ -225,6 +225,58 @@ std::optional<SaveSlots> SaveManager::readSlots() const {
     return slots;
 }
 
+std::optional<int> SaveManager::createSlot(const SaveData& data) const {
+    const auto numbers = findSlotNumbers();
+    if (!numbers) {
+        return std::nullopt;
+    }
+
+    // 从 1 往后找第一个空号，坏档对应的编号也算占用。
+    int number = 1;
+    for (const int used : *numbers) {
+        if (used > number) {
+            break;
+        }
+        if (used == number) {
+            if (number == std::numeric_limits<int>::max()) {
+                return std::nullopt;
+            }
+            ++number;
+        }
+    }
+
+    if (!writeSlot(number, data, SaveWriteMode::Create)) {
+        return std::nullopt;
+    }
+    return number;
+}
+
+bool SaveManager::writeSlot(int slot, const SaveData& data, SaveWriteMode mode) const {
+    if (slot < 1 || !validSave(data, stageCount)) {
+        return false;
+    }
+
+    std::error_code error;
+    fs::create_directories(directory, error);
+    if (error) {
+        return false;
+    }
+
+    const auto destination = slotPath(slot);
+    const auto temporaryDirectory = makeTemporaryDirectory(destination);
+    if (temporaryDirectory.empty()) {
+        return false;
+    }
+    const auto temporaryFile = temporaryDirectory / "save.txt";
+
+    // 文件写完并关好之后才换正式档，失败时旧档还在原处。
+    const bool saved = writeSaveData(temporaryFile, data)
+        && commitSave(temporaryFile, destination, mode);
+    fs::remove(temporaryFile, error);
+    fs::remove(temporaryDirectory, error);
+    return saved;
+}
+
 std::filesystem::path SaveManager::slotPath(int slot) const {
     return directory / ("save_" + std::to_string(slot) + ".txt");
 }

@@ -88,3 +88,37 @@ void Character::recover() {
     statusRemainRounds = 0;
     burnDamage = 0;
 }
+
+Player::Player(std::string name, const ProfessionPreview& profession)
+    : Character(std::move(name), profession.stats),
+      professionName(profession.name),
+      skills{makeSkill(profession.firstSkill), makeSkill(profession.secondSkill)} {}
+
+const char* Player::getProfessionName() const {
+    return professionName;
+}
+
+const Skill& Player::getSkill(std::size_t index) const {
+    return *skills.at(index);
+}
+
+int Player::getPotionCount() const {
+    return potionCount;
+}
+
+int Player::usePotion() {
+    if (potionCount == 0) {
+        return 0;
+    }
+
+    const int restored = heal(35);
+    if (restored > 0) {
+        --potionCount;
+    }
+    return restored;
+}
+
+void Player::rest() {
+    recover();
+    potionCount = maxPotions;
+}

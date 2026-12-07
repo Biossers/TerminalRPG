@@ -81,3 +81,102 @@ std::optional<MainMenuChoice> ConsoleUI::readMainMenuChoice() const {
     }
     return static_cast<MainMenuChoice>(*choice);
 }
+
+void ConsoleUI::showSaveSlots(const SaveSlots& slots) const {
+    std::cout << "\n========== 存档槽位 ==========\n";
+    for (const auto& entry : slots) {
+        std::cout << entry.number << ". ";
+        switch (entry.status) {
+            case SaveSlotStatus::Empty:
+                std::cout << "存档已移除";
+                break;
+            case SaveSlotStatus::Ready:
+                std::cout << entry.data.name << "（" << getProfessionPreview(entry.data.profession).name
+                          << "）  下次进入第 " << entry.data.nextStage << " 关";
+                break;
+            case SaveSlotStatus::Damaged:
+                std::cout << "存档损坏或版本不支持";
+                break;
+            case SaveSlotStatus::Unreadable:
+                std::cout << "无法读取";
+                break;
+        }
+        std::cout << '\n';
+    }
+}
+
+std::optional<int> ConsoleUI::readSaveSlotChoice(int lastSlot) const {
+    return readChoice("请输入列表里的槽号，0 返回：", lastSlot);
+}
+
+std::optional<ProfessionChoice> ConsoleUI::readProfessionChoice() const {
+    std::cout << "\n========== 选择职业 ==========\n";
+    for (int choice = 1; choice <= professionCount; ++choice) {
+        const auto& profession = getProfessionPreview(static_cast<ProfessionChoice>(choice));
+        std::cout << choice << ". " << profession.name
+                  << "  生命 " << profession.stats.maxHp
+                  << "  法力 " << profession.stats.maxMp
+                  << "  " << profession.style << '\n';
+    }
+    std::cout << "0. 返回主菜单\n";
+
+    const auto choice = readChoice("请选择职业 [0-3]：", professionCount);
+    if (!choice) {
+        return std::nullopt;
+    }
+    return static_cast<ProfessionChoice>(*choice);
+}
+
+std::optional<bool> ConsoleUI::confirmProfession(ProfessionChoice profession) const {
+    const auto& preview = getProfessionPreview(profession);
+    std::cout << "\n========== " << preview.name << " ==========\n"
+              << "生命 " << preview.stats.maxHp << "  法力 " << preview.stats.maxMp
+              << "  攻击 " << preview.stats.attack << "  防御 " << preview.stats.defense << '\n';
+    showSkill(getSkillInfo(preview.firstSkill));
+    showSkill(getSkillInfo(preview.secondSkill));
+    std::cout << "1. 确认选择\n"
+              << "0. 返回职业列表\n";
+
+    const auto choice = readChoice("请选择操作 [0-1]：", 1);
+    if (!choice) {
+        return std::nullopt;
+    }
+    return *choice == 1;
+}
+
+std::optional<std::string> ConsoleUI::readCharacterName() const {
+    std::string name;
+    while (true) {
+        std::cout << "请输入角色名：";
+        if (!std::getline(std::cin, name)) {
+            return std::nullopt;
+        }
+
+        const auto first = name.find_first_not_of(" \t\r");
+        if (first == std::string::npos) {
+            std::cout << "角色名不能为空，请重新输入。\n";
+            continue;
+        }
+
+        const auto last = name.find_last_not_of(" \t\r");
+        const auto trimmed = name.substr(first, last - first + 1);
+        if (!isValidCharacterName(trimmed)) {
+            std::cout << "角色名包含控制字符，请重新输入。\n";
+            continue;
+        }
+        return trimmed;
+    }
+}
+
+void ConsoleUI::showCharacterSummary(const std::string& name, ProfessionChoice profession) const {
+    std::cout << "\n角色名：" << name << "  职业：" << getProfessionPreview(profession).name << '\n';
+}
+
+void ConsoleUI::showInstructions() const {
+    std::cout << "\n普通攻击、职业技能、防御和药水会消耗一次行动。\n"
+              << "注意敌人意图，重击前可以防御。护盾在你下次行动时清除。\n"
+              << "灼烧在受影响者行动结束后扣血，持续两次并绕过护盾。\n"
+              << "进入下一关前会回满生命和法力，并补足两瓶药水。\n"
+              << "查看状态不消耗行动。战斗中输入 0 可撤退。\n"
+              << "先成功新建或读取一个存档，再进入战斗。打赢普通关后可手动保存到下一关。\n";
+}

@@ -50,3 +50,41 @@ bool Character::spendMana(int amount) {
 bool Character::isAlive() const {
     return hp > 0;
 }
+
+void Character::gainShield(int amount) {
+    shield = std::max(shield, amount);
+}
+
+void Character::clearShield() {
+    shield = 0;
+}
+
+void Character::applyBurn(int damage) {
+    if (damage > 0 && isAlive()) {
+        status = "×ÆÉÕ";
+        statusRemainRounds = 2;
+        burnDamage = damage;
+    }
+}
+
+int Character::tickBurn() {
+    if (statusRemainRounds == 0) {
+        return 0;
+    }
+
+    const int damageTaken = takeDamage(burnDamage, true);
+    if (--statusRemainRounds == 0) {
+        status.clear();
+        burnDamage = 0;
+    }
+    return damageTaken;
+}
+
+void Character::recover() {
+    hp = maxHp;
+    mp = maxMp;
+    clearShield();
+    status.clear();
+    statusRemainRounds = 0;
+    burnDamage = 0;
+}

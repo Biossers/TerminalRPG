@@ -180,3 +180,114 @@ void ConsoleUI::showInstructions() const {
               << "查看状态不消耗行动。战斗中输入 0 可撤退。\n"
               << "先成功新建或读取一个存档，再进入战斗。打赢普通关后可手动保存到下一关。\n";
 }
+
+void ConsoleUI::showBattleState(int stageNumber, const char* stageName, unsigned int round,
+                                const Player& player, const Enemy& enemy, EnemyIntent intent,
+                                const BattleLog& log) const {
+    std::cout << "\n========== 第 " << stageNumber << " 关  " << stageName
+              << "  第 " << round << " 回合 ==========\n"
+              << getValue<CharacterField::Name>(player) << "（" << player.getProfessionName() << "）"
+              << "  生命 " << healthBar(player) << ' ' << getValue<CharacterField::HP>(player)
+              << '/' << getValue<CharacterField::MaxHP>(player) << '\n'
+              << "法力 " << getValue<CharacterField::MP>(player)
+              << '/' << getValue<CharacterField::MaxMP>(player)
+              << "  护盾 " << getValue<CharacterField::Shield>(player)
+              << "  药水 " << player.getPotionCount()
+              << "  状态 " << statusText(player) << '\n'
+              << getValue<CharacterField::Name>(enemy)
+              << "  生命 " << getValue<CharacterField::HP>(enemy)
+              << '/' << getValue<CharacterField::MaxHP>(enemy)
+              << "  护盾 " << getValue<CharacterField::Shield>(enemy)
+              << "  状态 " << statusText(enemy) << '\n'
+              << "敌人意图：" << describeIntent(intent) << '\n';
+    showBattleLog(log);
+}
+
+void ConsoleUI::showBattleLog(const BattleLog& log) const {
+    if (!log.entries().empty()) {
+        std::cout << "\n最近行动\n";
+        for (const auto& line : log.entries()) {
+            std::cout << "  " << line << '\n';
+        }
+    }
+}
+
+void ConsoleUI::showCharacterDetails(const Player& player, const Enemy& enemy) const {
+    std::cout << "\n角色状态\n";
+    showStats(player);
+    showStats(enemy);
+}
+
+std::optional<BattleAction> ConsoleUI::readBattleAction(const Player& player) const {
+    const auto& first = player.getSkill(0).getInfo();
+    const auto& second = player.getSkill(1).getInfo();
+    std::cout << "\n1. 普通攻击\n"
+              << "2. " << first.name << "（" << first.manaCost << " 法力）\n"
+              << "3. " << second.name << "（" << second.manaCost << " 法力）\n"
+              << "4. 防御  5. 喝药水  6. 查看状态\n"
+              << "0. 撤退并返回主菜单\n";
+    const auto choice = readChoice("请选择行动 [0-6]：", 6);
+    if (!choice) {
+        return std::nullopt;
+    }
+    return static_cast<BattleAction>(*choice);
+}
+
+std::optional<StageChoice> ConsoleUI::readStageChoice() const {
+    std::cout << "1. 休整并进入下一关\n"
+              << "2. 更新当前存档并返回主菜单\n"
+              << "3. 另存到新槽并返回主菜单\n"
+              << "0. 返回主菜单\n";
+
+    const auto choice = readChoice("请选择操作 [0-3]：", 3);
+    if (!choice) {
+        return std::nullopt;
+    }
+    return static_cast<StageChoice>(*choice);
+}
+
+std::optional<bool> ConsoleUI::readSaveRetry() const {
+    const auto choice = readChoice("1 重试，0 返回主菜单：", 1);
+    if (!choice) {
+        return std::nullopt;
+    }
+    return *choice == 1;
+}
+
+void ConsoleUI::showMessage(const std::string& message) const {
+    std::cout << '\n' << message << '\n';
+}
+
+std::optional<int> ConsoleUI::readChoice(const char* prompt, int maxChoice) const {
+    std::string line;
+    while (true) {
+        std::cout << prompt;
+        if (!std::getline(std::cin, line)) {
+            return std::nullopt;
+        }
+
+        // 检查整行，避免把 2abc 或 1 2 当成有效选项。
+        std::istringstream input(line);
+        int choice;
+        char extra;
+        if (input >> choice && !(input >> extra) && choice >= 0 && choice <= maxChoice) {
+            return choice;
+        }
+
+        std::cout << "无效选项，请重新输入。\n";
+    }
+}
+
+std::string ConsoleUI::healthBar(const Player& player) const {
+    constexpr int width = 12;
+    const int hp = getValue<CharacterField::HP>(player);
+    const int maxHp = std::max(1, getValue<CharacterField::MaxHP>(player));
+    const int filled = static_cast<int>(static_cast<long long>(hp) * width / maxHp);
+    const std::string bar = '[' + std::string(filled, '#') + std::string(width - filled, '-') + ']';
+    if (!colorEnabled) {
+        return bar;
+    }
+
+    const char* color = filled <= width / 3 ? "\x1b[31m" : "\x1b[32m";
+    return color + bar + "\x1b[0m";
+}

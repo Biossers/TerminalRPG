@@ -71,3 +71,90 @@ void Game::run() {
         }
     }
 }
+
+bool Game::runNewGame() {
+    while (const auto profession = ui.readProfessionChoice()) {
+        if (*profession == ProfessionChoice::Back) {
+            return true;
+        }
+
+        const auto confirmed = ui.confirmProfession(*profession);
+        if (!confirmed) {
+            return false;
+        }
+        if (!*confirmed) {
+            continue;
+        }
+
+        const auto name = ui.readCharacterName();
+        if (!name) {
+            return false;
+        }
+
+        const SaveData save{*name, *profession, 1};
+        const auto slot = createSave(save);
+        if (!slot) {
+            return false;
+        }
+        if (*slot == 0) {
+            return true;
+        }
+
+        auto player = createPlayer(save.profession, save.name);
+        ui.showCharacterSummary(save.name, save.profession);
+        return runCampaign(*player, *slot, save);
+    }
+
+    return false;
+}
+
+bool Game::runLoadGame() {
+    const auto slots = saves.readSlots();
+    if (!slots) {
+        ui.showMessage("无法查看存档目录。");
+        return true;
+    }
+
+    ui.showSaveSlots(*slots);
+    const bool hasSave = std::any_of(slots->begin(), slots->end(),
+        [](const SaveSlot& slot) { return slot.status == SaveSlotStatus::Ready; });
+    if (!hasSave) {
+        ui.showMessage("没有可以读取的存档，请先新建存档。");
+        return true;
+    }
+
+    while (const auto slot = ui.readSaveSlotChoice(slots->back().number)) {
+        if (*slot == 0) {
+            return true;
+        }
+        const auto save = saves.readSlot(*slot);
+        if (save.status != SaveSlotStatus::Ready) {
+            ui.showMessage("这个槽位的存档无法读取，请重新选择。");
+            continue;
+        }
+
+        auto player = createPlayer(save.data.profession, save.data.name);
+        ui.showCharacterSummary(save.data.name, save.data.profession);
+        return runCampaign(*player, *slot, save.data);
+    }
+    return false;
+}
+
+std::optional<int> Game::createSave(const SaveData& save) const {
+    while (true) {
+        const auto slot = saves.createSlot(save);
+        if (slot) {
+            ui.showMessage("已新建存档 " + std::to_string(*slot) + "。");
+            return slot;
+        }
+
+        ui.showMessage("建档失败，请检查存档目录后重试。");
+        const auto retry = ui.readSaveRetry();
+        if (!retry) {
+            return std::nullopt;
+        }
+        if (!*retry) {
+            return 0;
+        }
+    }
+}

@@ -61,7 +61,9 @@ public:
     void showBattleState(int stageNumber, const char* stageName, unsigned int round,
                          const Player& player, const Enemy& enemy, EnemyIntent intent,
                          const BattleLog& log) const;
-    void showBattleLog(const BattleLog& log) const;
+
+    // 结算时从最新一条开始打印最近行动。
+    void showBattleSummary(const BattleLog& log) const;
     void showCharacterDetails(const Player& player, const Enemy& enemy) const;
 
     // 返回玩家选的行动，交给战斗模块处理。

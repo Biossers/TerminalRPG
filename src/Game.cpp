@@ -180,7 +180,7 @@ bool Game::runCampaign(Player& player, int slot, const SaveData& save) {
         }
 
         if (stageNumber == stageCount) {
-            ui.showMessage(std::string("通关！") + getValue<CharacterField::Name>(player)
+            ui.showMessage(std::string("通关！") + player.getName()
                 + "击败了灰烬领主，完成全部四关。");
             return true;
         }

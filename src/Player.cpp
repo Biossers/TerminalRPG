@@ -14,6 +14,46 @@ Character::Character(std::string name, const Stats& stats)
       attack(std::max(0, stats.attack)),
       defense(std::max(0, stats.defense)) {}
 
+const std::string& Character::getName() const {
+    return name;
+}
+
+int Character::getMaxHp() const {
+    return maxHp;
+}
+
+int Character::getHp() const {
+    return hp;
+}
+
+int Character::getMaxMp() const {
+    return maxMp;
+}
+
+int Character::getMp() const {
+    return mp;
+}
+
+int Character::getAttack() const {
+    return attack;
+}
+
+int Character::getDefense() const {
+    return defense;
+}
+
+int Character::getShield() const {
+    return shield;
+}
+
+const std::string& Character::getStatus() const {
+    return status;
+}
+
+int Character::getStatusRemainingRounds() const {
+    return statusRemainRounds;
+}
+
 int Character::takeDamage(int damage, bool ignoreShield) {
     damage = std::max(0, damage);
     if (!ignoreShield) {

@@ -101,7 +101,7 @@ bool readSaveData(std::istream& input, SaveData& data) {
     const char* end = nextStage.data() + nextStage.size();
     const auto parsed = std::from_chars(nextStage.data(), end, data.nextStage);
     return parsed.ec == std::errc{} && parsed.ptr == end
-        && input.peek() == std::char_traits<char>::eof() && !input.bad();
+        && input.peek() == std::char_traits<char>::eof();
 }
 
 bool validSave(const SaveData& data, int stageCount) {

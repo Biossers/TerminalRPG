@@ -100,9 +100,7 @@ bool Game::runNewGame() {
             return true;
         }
 
-        auto player = createPlayer(save.profession, save.name);
-        ui.showCharacterSummary(save.name, save.profession);
-        return runCampaign(*player, *slot, save);
+        return runCampaign(*slot, save);
     }
 
     return false;
@@ -133,9 +131,7 @@ bool Game::runLoadGame() {
             continue;
         }
 
-        auto player = createPlayer(save.data.profession, save.data.name);
-        ui.showCharacterSummary(save.data.name, save.data.profession);
-        return runCampaign(*player, *slot, save.data);
+        return runCampaign(*slot, save.data);
     }
     return false;
 }
@@ -159,13 +155,16 @@ std::optional<int> Game::createSave(const SaveData& save) const {
     }
 }
 
-bool Game::runCampaign(Player& player, int slot, const SaveData& save) {
+bool Game::runCampaign(int slot, const SaveData& save) {
+    auto player = createPlayer(save.profession, save.name);
+    ui.showCharacterSummary(save.name, save.profession);
+
     const Battle battle;
     const int stageCount = static_cast<int>(stages.size());
     for (int stageNumber = save.nextStage; stageNumber <= stageCount; ++stageNumber) {
         const auto& stage = stages[stageNumber - 1];
         Enemy enemy(stage.enemyName, stage.stats, stage.pattern);
-        const auto result = battle.run(stageNumber, stage.name, player, enemy, ui);
+        const auto result = battle.run(stageNumber, stage.name, *player, enemy, ui);
         if (!result) {
             return false;
         }
@@ -180,7 +179,7 @@ bool Game::runCampaign(Player& player, int slot, const SaveData& save) {
         }
 
         if (stageNumber == stageCount) {
-            ui.showMessage(std::string("通关！") + player.getName()
+            ui.showMessage(std::string("通关！") + player->getName()
                 + "击败了灰烬领主，完成全部四关。");
             return true;
         }
@@ -195,7 +194,7 @@ bool Game::runCampaign(Player& player, int slot, const SaveData& save) {
             return true;
         }
 
-        player.rest();
+        player->rest();
     }
 
     return true;

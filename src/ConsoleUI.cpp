@@ -37,18 +37,6 @@ std::string statusText(const Character& character) {
         + "（剩余 " + std::to_string(rounds) + " 次）";
 }
 
-void showSkill(const SkillInfo& skill) {
-    std::cout << skill.name << "（" << skill.manaCost << " 法力）  "
-              << skill.description << '\n';
-}
-
-void showStats(const Character& character) {
-    std::cout << character.getName()
-              << "  攻击 " << character.getAttack()
-              << "  防御 " << character.getDefense()
-              << "  状态 " << statusText(character) << '\n';
-}
-
 void printBattleEntries(const std::vector<std::string>& entries, const char* title) {
     if (entries.empty()) {
         return;
@@ -144,8 +132,12 @@ std::optional<bool> ConsoleUI::confirmProfession(ProfessionChoice profession) co
     std::cout << "\n========== " << preview.name << " ==========\n"
               << "生命 " << preview.stats.maxHp << "  法力 " << preview.stats.maxMp
               << "  攻击 " << preview.stats.attack << "  防御 " << preview.stats.defense << '\n';
-    showSkill(getSkillInfo(preview.firstSkill));
-    showSkill(getSkillInfo(preview.secondSkill));
+    const SkillKind skills[] = {preview.firstSkill, preview.secondSkill};
+    for (SkillKind kind : skills) {
+        const SkillInfo& skill = getSkillInfo(kind);
+        std::cout << skill.name << "（" << skill.manaCost << " 法力）  "
+                  << skill.description << '\n';
+    }
     std::cout << "1. 确认选择\n"
               << "0. 返回职业列表\n";
 
@@ -224,8 +216,13 @@ void ConsoleUI::showBattleSummary(const BattleLog& log) const {
 
 void ConsoleUI::showCharacterDetails(const Player& player, const Enemy& enemy) const {
     std::cout << "\n角色状态\n";
-    showStats(player);
-    showStats(enemy);
+    const Character* characters[] = {&player, &enemy};
+    for (const Character* character : characters) {
+        std::cout << character->getName()
+                  << "  攻击 " << character->getAttack()
+                  << "  防御 " << character->getDefense()
+                  << "  状态 " << statusText(*character) << '\n';
+    }
 }
 
 std::optional<BattleAction> ConsoleUI::readBattleAction(const Player& player) const {

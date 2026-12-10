@@ -62,7 +62,6 @@ int Character::takeDamage(int damage, bool ignoreShield) {
         damage -= blocked;
     }
 
-    // 返回实际扣除的生命，让结算显示与角色状态一致。
     const int damageTaken = std::min(damage, hp);
     hp -= damageTaken;
     return damageTaken;

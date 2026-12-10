@@ -1,0 +1,54 @@
+# 公共接口约定
+
+## 菜单与流程
+
+| 接口 | 调用约定 |
+| --- | --- |
+| Game::run() | 控制主菜单、角色创建、存读档、关卡和结算。 |
+| ConsoleUI::readMainMenuChoice() | 返回主菜单选项。1 新建存档、2 读取存档、3 说明、0 退出。 |
+| ConsoleUI::showSaveSlots(const SaveSlots&) | 显示每个槽位的角色、下一关或文件状态。 |
+| ConsoleUI::readSaveSlotChoice(int lastSlot) | 按列表里的最大编号限制输入，0 返回。选中的文件由 `Game` 交给存档模块校验。 |
+| ConsoleUI::readProfessionChoice() | 返回 Back 或一个有效职业。 |
+| ConsoleUI::confirmProfession(ProfessionChoice) | 接收具体职业，返回 true 确认或 false 返回。 |
+| ConsoleUI::readCharacterName() | 返回去除首尾空白后的非空名字。 |
+| ConsoleUI::readBattleAction(const Player&) | 读取普通攻击、技能、防御、药水、查看状态或撤退。 |
+| ConsoleUI::readStageChoice() | 返回继续、更新当前档、另存到新槽或返回。 |
+| ConsoleUI::readSaveRetry() | 建档失败后返回是否重试。 |
+
+读取接口在输入结束时返回 std::nullopt。ConsoleUI 从角色与战斗日志读取数据并渲染。
+
+## 存档
+
+| 接口 | 调用约定 |
+| --- | --- |
+| SaveManager(directory, stageCount) | 传入存档目录和关卡总数，由文件模块校验关卡范围。 |
+| SaveManager::readSlot(int) | 查看指定槽位。返回空槽、可读、损坏或无法读取，只有可读时才使用其中的数据。 |
+| SaveManager::readSlots() | 从目录找出已有存档并按槽号排序。列目录失败时返回空值。 |
+| SaveManager::createSlot(const SaveData&) | 取最小的空槽号并写档，只有写入成功才返回槽号。 |
+| SaveManager::writeSlot(int, const SaveData&, SaveWriteMode) | 创建模式只写空槽，更新模式写当前槽，成功返回 true。 |
+
+槽号从 1 开始。`SaveData` 包含名字、职业和下一关编号。存档文件的第一个字段是格式版本，后面依次为名字、职业和下一关编号。
+
+## 角色与技能
+
+| 接口 | 调用约定 |
+| --- | --- |
+| `getValue<field>(const Character&)` | 用 CharacterField 指定字段，按值返回 int 或 std::string。 |
+| Character(std::string, const Stats&) | 创建满生命、满法力的角色。 |
+| Character::takeDamage(int, bool ignoreShield = false) | 返回实际扣除的生命。默认先扣护盾，灼烧可以绕过护盾。 |
+| Character::heal(int)、spendMana(int) | 治疗返回实际恢复生命，扣法力成功返回 true。 |
+| Character::gainShield(int)、clearShield() | 新护盾与现有护盾取较大值；有效行动开始时清除旧护盾。 |
+| Character::applyBurn(int)、tickBurn() | 施加或刷新两次灼烧；结算返回实际扣除的生命。 |
+| getProfessionPreview(ProfessionChoice) | 返回指定职业的名称、初始属性、两个技能编号和玩法特点。 |
+| Player::getSkill(std::size_t) | 通过 0 或 1 读取玩家拥有的一项技能。 |
+| Player::usePotion()、rest() | 尝试喝药并返回恢复量；关间休整回满状态和药水。 |
+| Skill::getInfo()、apply(Character&, Character&, BattleLog&) | 读取技能名称、消耗与目标类型；执行效果并写入日志。扣费由 Battle 负责。 |
+| Enemy::planAction(unsigned int) const | 按从 1 开始的回合编号，返回当前敌人意图。 |
+
+Character 的数值字段包括 MaxHP、HP、MaxMP、MP、Attack、Defense、Shield 和 StatusRemainRounds；Name 和 Status 返回字符串。
+
+## 战斗
+
+Battle::run(int, const char*, Player&, Enemy&, const ConsoleUI&) 接收关卡编号、关卡名称、玩家和敌人，以引用使用对象。返回胜利、战败或撤退。输入结束时返回 std::nullopt。
+
+BattleLog::add(std::string) 保留最近六条记录。ConsoleUI::showBattleState 用当前回合、敌人意图和日志渲染界面。

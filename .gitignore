@@ -1,0 +1,6 @@
+/build/*
+!/build/README.md
+*.exe
+*.o
+/data/save_*.txt
+/data/save_*.txt.tmp-*/

@@ -100,3 +100,46 @@ void takeEnemyAction(EnemyIntent intent, Enemy& enemy, Player& player, BattleLog
 }
 
 } // namespace
+
+std::optional<BattleResult> Battle::run(int stageNumber, const char* stageName, Player& player,
+                                        Enemy& enemy, const ConsoleUI& ui) const {
+    BattleLog log;
+    unsigned int round = 1;
+    while (player.isAlive() && enemy.isAlive()) {
+        // 本轮只计算一次敌人意图。无效输入和查看状态都不推进回合。
+        const auto intent = enemy.planAction(round);
+        ui.showBattleState(stageNumber, stageName, round, player, enemy, intent, log);
+        while (true) {
+            const auto action = ui.readBattleAction(player);
+            if (!action) {
+                return std::nullopt;
+            }
+            if (*action == BattleAction::Quit) {
+                return BattleResult::Retreated;
+            }
+            if (takePlayerAction(*action, player, enemy, ui, log)) {
+                break;
+            }
+        }
+
+        if (!enemy.isAlive()) {
+            break;
+        }
+
+        finishTurn(player, log);
+        if (!player.isAlive()) {
+            break;
+        }
+
+        takeEnemyAction(intent, enemy, player, log);
+        if (!player.isAlive()) {
+            break;
+        }
+
+        finishTurn(enemy, log);
+        ++round;
+    }
+
+    ui.showBattleLog(log);
+    return player.isAlive() ? BattleResult::Victory : BattleResult::Defeat;
+}

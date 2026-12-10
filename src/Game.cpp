@@ -158,3 +158,68 @@ std::optional<int> Game::createSave(const SaveData& save) const {
         }
     }
 }
+
+bool Game::runCampaign(Player& player, int slot, const SaveData& save) {
+    const Battle battle;
+    const int stageCount = static_cast<int>(stages.size());
+    for (int stageNumber = save.nextStage; stageNumber <= stageCount; ++stageNumber) {
+        const auto& stage = stages[stageNumber - 1];
+        Enemy enemy(stage.enemyName, stage.stats, stage.pattern);
+        const auto result = battle.run(stageNumber, stage.name, player, enemy, ui);
+        if (!result) {
+            return false;
+        }
+
+        if (*result == BattleResult::Defeat) {
+            ui.showMessage("战斗失败，返回主菜单。");
+            return true;
+        }
+        if (*result == BattleResult::Retreated) {
+            ui.showMessage("已撤退，返回主菜单。");
+            return true;
+        }
+
+        if (stageNumber == stageCount) {
+            ui.showMessage(std::string("通关！") + getValue<CharacterField::Name>(player)
+                + "击败了灰烬领主，完成全部四关。");
+            return true;
+        }
+
+        ui.showMessage(std::string("战斗胜利，已通过") + stage.name + "。");
+        const SaveData nextSave{save.name, save.profession, stageNumber + 1};
+        const auto next = handleStageVictory(slot, nextSave);
+        if (!next) {
+            return false;
+        }
+        if (!*next) {
+            return true;
+        }
+
+        player.rest();
+    }
+
+    return true;
+}
+
+std::optional<bool> Game::handleStageVictory(int slot, const SaveData& nextSave) const {
+    while (const auto choice = ui.readStageChoice()) {
+        if (*choice == StageChoice::Back || *choice == StageChoice::Continue) {
+            return *choice == StageChoice::Continue;
+        }
+
+        std::optional<int> targetSlot;
+        if (*choice == StageChoice::SaveAs) {
+            targetSlot = saves.createSlot(nextSave);
+        } else if (saves.writeSlot(slot, nextSave, SaveWriteMode::Update)) {
+            targetSlot = slot;
+        }
+
+        if (targetSlot) {
+            ui.showMessage("已保存到槽位 " + std::to_string(*targetSlot) + "，下次从第 "
+                + std::to_string(nextSave.nextStage) + " 关开始。");
+            return false;
+        }
+        ui.showMessage("保存失败，请检查存档目录后重试。");
+    }
+    return std::nullopt;
+}

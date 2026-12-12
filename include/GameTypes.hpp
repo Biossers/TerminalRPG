@@ -1,6 +1,5 @@
 #pragma once
 
-#include <algorithm>
 #include <string>
 #include <utility>
 #include <vector>
@@ -14,15 +13,20 @@ struct Stats {
 
 // 名字至少有一个非空格字符，控制字符会影响终端显示和存档格式。
 inline bool isValidCharacterName(const std::string& name) {
-    return name.find_first_not_of(' ') != std::string::npos
-        && std::none_of(name.begin(), name.end(), [](unsigned char byte) {
-            return byte < 32 || byte == 127;
-        });
+    bool hasNonSpace = false;
+    for (unsigned char byte : name) {
+        if (byte < 32 || byte == 127) {
+            return false;
+        }
+        if (byte != ' ') {
+            hasNonSpace = true;
+        }
+    }
+    return hasNonSpace;
 }
 
 class BattleLog {
 public:
-    // 加一条行动记录，只保留最近六条。
     void add(std::string message) {
         messages.push_back(std::move(message));
         if (messages.size() > maxEntries) {
@@ -30,7 +34,6 @@ public:
         }
     }
 
-    // 按产生顺序提供只读记录，界面可以按需复制。
     const std::vector<std::string>& entries() const {
         return messages;
     }

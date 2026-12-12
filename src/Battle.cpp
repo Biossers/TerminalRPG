@@ -17,63 +17,6 @@ void finishTurn(Character& character, BattleLog& log) {
     }
 }
 
-bool useSkill(const Skill& skill, Player& player, Enemy& enemy,
-              const ConsoleUI& ui, BattleLog& log) {
-    const auto& info = skill.getInfo();
-    if (!player.spendMana(info.manaCost)) {
-        ui.showMessage("法力不足，请选择其他行动。");
-        return false;
-    }
-
-    player.clearShield();
-    Character& target = info.target == TargetType::Self
-        ? static_cast<Character&>(player) : static_cast<Character&>(enemy);
-    skill.apply(player, target, log);
-    return true;
-}
-
-bool usePotion(Player& player, const ConsoleUI& ui, BattleLog& log) {
-    const int restored = player.usePotion();
-    if (restored == 0) {
-        ui.showMessage(player.getPotionCount() == 0
-            ? "药水已经用完，请选择其他行动。" : "生命已满，药水未使用。");
-        return false;
-    }
-
-    player.clearShield();
-    log.add("使用一瓶药水，恢复 " + std::to_string(restored) + " 点生命。");
-    return true;
-}
-
-bool takePlayerAction(BattleAction action, Player& player, Enemy& enemy,
-                      const ConsoleUI& ui, BattleLog& log) {
-    switch (action) {
-        case BattleAction::Attack:
-            player.clearShield();
-            dealDamage(player, enemy,
-                       physicalDamage(player.getAttack(), enemy),
-                       "普通攻击", log);
-            return true;
-        case BattleAction::FirstSkill:
-            return useSkill(player.getSkill(0), player, enemy, ui, log);
-        case BattleAction::SecondSkill:
-            return useSkill(player.getSkill(1), player, enemy, ui, log);
-        case BattleAction::Defend:
-            player.clearShield();
-            player.gainShield(18);
-            log.add("防御生效，获得 18 点护盾。");
-            return true;
-        case BattleAction::Potion:
-            return usePotion(player, ui, log);
-        case BattleAction::Inspect:
-            ui.showCharacterDetails(player, enemy);
-            return false;
-        case BattleAction::Quit:
-            return false;
-    }
-    return false;
-}
-
 void takeEnemyAction(EnemyIntent intent, Enemy& enemy, Player& player, BattleLog& log) {
     enemy.clearShield();
     const int power = enemy.getAttack();
@@ -101,25 +44,77 @@ void takeEnemyAction(EnemyIntent intent, Enemy& enemy, Player& player, BattleLog
 
 } // namespace
 
-std::optional<BattleResult> Battle::run(int stageNumber, const char* stageName, Player& player,
-                                        Enemy& enemy, const ConsoleUI& ui) const {
+std::optional<BattleResult> Battle::run(int stageNumber, const char* stageName,
+                                        Player& player, Enemy& enemy,
+                                        const ConsoleUI& ui) const {
     BattleLog log;
-    unsigned int round = 1;
-    while (player.isAlive() && enemy.isAlive()) {
-        // 本轮只计算一次敌人意图。无效输入和查看状态都不推进回合。
-        const auto intent = enemy.planAction(round);
+
+    for (unsigned int round = 1; player.isAlive() && enemy.isAlive(); ++round) {
+        const EnemyIntent intent = enemy.planAction(round);
         ui.showBattleState(stageNumber, stageName, round, player, enemy, intent, log);
+
         while (true) {
             const auto action = ui.readBattleAction(player);
             if (!action) {
                 return std::nullopt;
             }
-            if (*action == BattleAction::Quit) {
-                return BattleResult::Retreated;
+
+            switch (*action) {
+                case BattleAction::Quit:
+                    return BattleResult::Retreated;
+
+                case BattleAction::Inspect:
+                    ui.showCharacterDetails(player, enemy);
+                    continue;
+
+                case BattleAction::Attack: {
+                    player.clearShield();
+                    const int damage = physicalDamage(player.getAttack(), enemy);
+                    dealDamage(player, enemy, damage, "普通攻击", log);
+                    break;
+                }
+
+                case BattleAction::FirstSkill:
+                case BattleAction::SecondSkill: {
+                    const int slot = *action == BattleAction::FirstSkill ? 0 : 1;
+                    const Skill& skill = player.getSkill(slot);
+                    const SkillInfo& info = skill.getInfo();
+                    if (!player.spendMana(info.manaCost)) {
+                        ui.showMessage("法力不足，请选择其他行动。");
+                        continue;
+                    }
+
+                    player.clearShield();
+                    Character* target = &enemy;
+                    if (info.target == TargetType::Self) {
+                        target = &player;
+                    }
+                    skill.apply(player, *target, log);
+                    break;
+                }
+
+                case BattleAction::Defend:
+                    player.clearShield();
+                    player.gainShield(18);
+                    log.add("防御生效，获得 18 点护盾。");
+                    break;
+
+                case BattleAction::Potion: {
+                    const int restored = player.usePotion();
+                    if (restored == 0) {
+                        ui.showMessage(player.getPotionCount() == 0
+                            ? "药水已经用完，请选择其他行动。"
+                            : "生命已满，药水未使用。");
+                        continue;
+                    }
+
+                    player.clearShield();
+                    log.add("使用一瓶药水，恢复 " + std::to_string(restored) + " 点生命。");
+                    break;
+                }
             }
-            if (takePlayerAction(*action, player, enemy, ui, log)) {
-                break;
-            }
+
+            break;
         }
 
         if (!enemy.isAlive()) {
@@ -132,12 +127,9 @@ std::optional<BattleResult> Battle::run(int stageNumber, const char* stageName, 
         }
 
         takeEnemyAction(intent, enemy, player, log);
-        if (!player.isAlive()) {
-            break;
+        if (player.isAlive()) {
+            finishTurn(enemy, log);
         }
-
-        finishTurn(enemy, log);
-        ++round;
     }
 
     ui.showBattleSummary(log);

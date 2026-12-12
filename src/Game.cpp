@@ -47,12 +47,13 @@ std::unique_ptr<Player> createPlayer(ProfessionChoice profession, const std::str
 
 } // namespace
 
-Game::Game(const std::filesystem::path& saveDirectory)
+Game::Game(const std::string& saveDirectory)
     : saves(saveDirectory, static_cast<int>(stages.size())) {}
 
 void Game::run() {
-    while (const auto choice = ui.readMainMenuChoice()) {
-        switch (*choice) {
+    MainMenuChoice choice;
+    while (ui.readMainMenuChoice(choice)) {
+        switch (choice) {
             case MainMenuChoice::Exit:
                 return;
             case MainMenuChoice::NewSave:
@@ -73,84 +74,86 @@ void Game::run() {
 }
 
 bool Game::runNewGame() {
-    while (const auto profession = ui.readProfessionChoice()) {
-        if (*profession == ProfessionChoice::Back) {
+    ProfessionChoice profession;
+    while (ui.readProfessionChoice(profession)) {
+        if (profession == ProfessionChoice::Back) {
             return true;
         }
 
-        const auto confirmed = ui.confirmProfession(*profession);
-        if (!confirmed) {
+        bool confirmed;
+        if (!ui.confirmProfession(profession, confirmed)) {
             return false;
         }
-        if (!*confirmed) {
+        if (!confirmed) {
             continue;
         }
 
-        const auto name = ui.readCharacterName();
-        if (!name) {
+        std::string name;
+        if (!ui.readCharacterName(name)) {
             return false;
         }
 
-        const SaveData save{*name, *profession, 1};
-        const auto slot = createSave(save);
-        if (!slot) {
+        const SaveData save{name, profession, 1};
+        int slot;
+        if (!createSave(save, slot)) {
             return false;
         }
-        if (*slot == 0) {
+        if (slot == 0) {
             return true;
         }
 
-        return runCampaign(*slot, save);
+        return runCampaign(slot, save);
     }
 
     return false;
 }
 
 bool Game::runLoadGame() {
-    const auto slots = saves.readSlots();
-    if (!slots) {
+    SaveSlots slots;
+    if (!saves.readSlots(slots)) {
         ui.showMessage("无法查看存档目录。");
         return true;
     }
 
-    ui.showSaveSlots(*slots);
-    const bool hasSave = std::any_of(slots->begin(), slots->end(),
+    ui.showSaveSlots(slots);
+    const bool hasSave = std::any_of(slots.begin(), slots.end(),
         [](const SaveSlot& slot) { return slot.status == SaveSlotStatus::Ready; });
     if (!hasSave) {
         ui.showMessage("没有可以读取的存档，请先新建存档。");
         return true;
     }
 
-    while (const auto slot = ui.readSaveSlotChoice(slots->back().number)) {
-        if (*slot == 0) {
+    int slot;
+    while (ui.readSaveSlotChoice(slots.back().number, slot)) {
+        if (slot == 0) {
             return true;
         }
-        const auto save = saves.readSlot(*slot);
+        const auto save = saves.readSlot(slot);
         if (save.status != SaveSlotStatus::Ready) {
             ui.showMessage("这个槽位的存档无法读取，请重新选择。");
             continue;
         }
 
-        return runCampaign(*slot, save.data);
+        return runCampaign(slot, save.data);
     }
     return false;
 }
 
-std::optional<int> Game::createSave(const SaveData& save) const {
+bool Game::createSave(const SaveData& save, int& slot) const {
     while (true) {
-        const auto slot = saves.createSlot(save);
-        if (slot) {
-            ui.showMessage("已新建存档 " + std::to_string(*slot) + "。");
-            return slot;
+        if (saves.createSlot(save, slot)) {
+            ui.showMessage("已新建存档 " + std::to_string(slot) + "。");
+            return true;
         }
 
         ui.showMessage("建档失败，请检查存档目录后重试。");
-        const auto retry = ui.readSaveRetry();
-        if (!retry) {
-            return std::nullopt;
+        bool retry;
+        if (!ui.readSaveRetry(retry)) {
+            return false;
         }
-        if (!*retry) {
-            return 0;
+        if (!retry) {
+            slot = 0;
+            return true;
         }
     }
 }
@@ -165,15 +168,15 @@ bool Game::runCampaign(int slot, const SaveData& save) {
         const auto& stage = stages[stageNumber - 1];
         Enemy enemy(stage.enemyName, stage.stats, stage.pattern);
         const auto result = battle.run(stageNumber, stage.name, *player, enemy, ui);
-        if (!result) {
+        if (result == BattleResult::InputEnded) {
             return false;
         }
 
-        if (*result == BattleResult::Defeat) {
+        if (result == BattleResult::Defeat) {
             ui.showMessage("战斗失败，返回主菜单。");
             return true;
         }
-        if (*result == BattleResult::Retreated) {
+        if (result == BattleResult::Retreated) {
             ui.showMessage("已撤退，返回主菜单。");
             return true;
         }
@@ -187,10 +190,10 @@ bool Game::runCampaign(int slot, const SaveData& save) {
         ui.showMessage(std::string("战斗胜利，已通过") + stage.name + "。");
         const SaveData nextSave{save.name, save.profession, stageNumber + 1};
         const auto next = handleStageVictory(slot, nextSave);
-        if (!next) {
+        if (next == StageResult::InputEnded) {
             return false;
         }
-        if (!*next) {
+        if (next == StageResult::BackToMenu) {
             return true;
         }
 
@@ -200,25 +203,30 @@ bool Game::runCampaign(int slot, const SaveData& save) {
     return true;
 }
 
-std::optional<bool> Game::handleStageVictory(int slot, const SaveData& nextSave) const {
-    while (const auto choice = ui.readStageChoice()) {
-        if (*choice == StageChoice::Back || *choice == StageChoice::Continue) {
-            return *choice == StageChoice::Continue;
+Game::StageResult Game::handleStageVictory(int slot, const SaveData& nextSave) const {
+    StageChoice choice;
+    while (ui.readStageChoice(choice)) {
+        if (choice == StageChoice::Back) {
+            return StageResult::BackToMenu;
+        }
+        if (choice == StageChoice::Continue) {
+            return StageResult::Continue;
         }
 
-        std::optional<int> targetSlot;
-        if (*choice == StageChoice::SaveAs) {
-            targetSlot = saves.createSlot(nextSave);
-        } else if (saves.writeSlot(slot, nextSave, SaveWriteMode::Update)) {
-            targetSlot = slot;
+        int targetSlot = slot;
+        bool saved;
+        if (choice == StageChoice::SaveAs) {
+            saved = saves.createSlot(nextSave, targetSlot);
+        } else {
+            saved = saves.writeSlot(slot, nextSave, SaveWriteMode::Update);
         }
 
-        if (targetSlot) {
-            ui.showMessage("已保存到槽位 " + std::to_string(*targetSlot) + "，下次从第 "
+        if (saved) {
+            ui.showMessage("已保存到槽位 " + std::to_string(targetSlot) + "，下次从第 "
                 + std::to_string(nextSave.nextStage) + " 关开始。");
-            return false;
+            return StageResult::BackToMenu;
         }
         ui.showMessage("保存失败，请检查存档目录后重试。");
     }
-    return std::nullopt;
+    return StageResult::InputEnded;
 }

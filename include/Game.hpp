@@ -5,18 +5,19 @@
 
 class Game {
 public:
-    explicit Game(const std::filesystem::path& saveDirectory);
+    explicit Game(const std::string& saveDirectory);
     void run();
 
 private:
     bool runNewGame();
     bool runLoadGame();
 
-    // 建档成功返回槽号。返回 0 表示放弃，空值表示输入结束。
-    std::optional<int> createSave(const SaveData& save) const;
+    // 输入结束时返回 false；槽号为 0 表示玩家放弃建档。
+    bool createSave(const SaveData& save, int& slot) const;
 
     bool runCampaign(int slot, const SaveData& save);
-    std::optional<bool> handleStageVictory(int slot, const SaveData& nextSave) const;
+    enum class StageResult { Continue, BackToMenu, InputEnded };
+    StageResult handleStageVictory(int slot, const SaveData& nextSave) const;
 
     ConsoleUI ui;
     SaveManager saves;

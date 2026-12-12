@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <charconv>
+#include <filesystem>
 #include <fstream>
 #include <limits>
 #include <string_view>
@@ -19,6 +20,10 @@
 namespace {
 
 namespace fs = std::filesystem;
+
+fs::path slotPath(const std::string& directory, int slot) {
+    return fs::path(directory) / ("save_" + std::to_string(slot) + ".txt");
+}
 
 int slotNumber(std::string fileName) {
 #ifdef _WIN32
@@ -153,7 +158,7 @@ bool commitSave(const fs::path& temporary, const fs::path& destination, SaveWrit
 
 } // namespace
 
-SaveManager::SaveManager(std::filesystem::path directory, int stageCount)
+SaveManager::SaveManager(std::string directory, int stageCount)
     : directory(std::move(directory)), stageCount(stageCount) {}
 
 SaveSlot SaveManager::readSlot(int slot) const {
@@ -161,7 +166,7 @@ SaveSlot SaveManager::readSlot(int slot) const {
         return {slot, SaveSlotStatus::Unreadable};
     }
 
-    const auto path = slotPath(slot);
+    const auto path = slotPath(directory, slot);
     std::error_code error;
     const auto status = fs::symlink_status(path, error);
     if (status.type() == fs::file_type::not_found) {
@@ -187,12 +192,12 @@ SaveSlot SaveManager::readSlot(int slot) const {
     return {slot, SaveSlotStatus::Ready, std::move(data)};
 }
 
-std::optional<std::vector<int>> SaveManager::findSlotNumbers() const {
-    std::vector<int> numbers;
+bool SaveManager::findSlotNumbers(std::vector<int>& numbers) const {
+    numbers.clear();
     std::error_code error;
     fs::directory_iterator entry(directory, error);
     if (error == std::errc::no_such_file_or_directory) {
-        return numbers;
+        return true;
     }
 
     const fs::directory_iterator end;
@@ -204,51 +209,52 @@ std::optional<std::vector<int>> SaveManager::findSlotNumbers() const {
         entry.increment(error);
     }
     if (error) {
-        return std::nullopt;
+        return false;
     }
 
     std::sort(numbers.begin(), numbers.end());
-    return numbers;
+    return true;
 }
 
-std::optional<SaveSlots> SaveManager::readSlots() const {
-    const auto numbers = findSlotNumbers();
-    if (!numbers) {
-        return std::nullopt;
+bool SaveManager::readSlots(SaveSlots& slots) const {
+    std::vector<int> numbers;
+    if (!findSlotNumbers(numbers)) {
+        return false;
     }
 
-    SaveSlots slots;
-    slots.reserve(numbers->size());
-    for (const int number : *numbers) {
+    slots.clear();
+    slots.reserve(numbers.size());
+    for (const int number : numbers) {
         slots.push_back(readSlot(number));
     }
-    return slots;
+    return true;
 }
 
-std::optional<int> SaveManager::createSlot(const SaveData& data) const {
-    const auto numbers = findSlotNumbers();
-    if (!numbers) {
-        return std::nullopt;
+bool SaveManager::createSlot(const SaveData& data, int& slot) const {
+    std::vector<int> numbers;
+    if (!findSlotNumbers(numbers)) {
+        return false;
     }
 
     // 从 1 往后找第一个空号，坏档对应的编号也算占用。
     int number = 1;
-    for (const int used : *numbers) {
+    for (const int used : numbers) {
         if (used > number) {
             break;
         }
         if (used == number) {
             if (number == std::numeric_limits<int>::max()) {
-                return std::nullopt;
+                return false;
             }
             ++number;
         }
     }
 
     if (!writeSlot(number, data, SaveWriteMode::Create)) {
-        return std::nullopt;
+        return false;
     }
-    return number;
+    slot = number;
+    return true;
 }
 
 bool SaveManager::writeSlot(int slot, const SaveData& data, SaveWriteMode mode) const {
@@ -262,7 +268,7 @@ bool SaveManager::writeSlot(int slot, const SaveData& data, SaveWriteMode mode) 
         return false;
     }
 
-    const auto destination = slotPath(slot);
+    const auto destination = slotPath(directory, slot);
     const auto temporaryDirectory = makeTemporaryDirectory(destination);
     if (temporaryDirectory.empty()) {
         return false;
@@ -275,8 +281,4 @@ bool SaveManager::writeSlot(int slot, const SaveData& data, SaveWriteMode mode) 
     fs::remove(temporaryFile, error);
     fs::remove(temporaryDirectory, error);
     return saved;
-}
-
-std::filesystem::path SaveManager::slotPath(int slot) const {
-    return directory / ("save_" + std::to_string(slot) + ".txt");
 }

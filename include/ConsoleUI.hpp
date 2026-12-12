@@ -2,7 +2,6 @@
 
 #include "SaveManager.hpp"
 
-#include <optional>
 #include <string>
 
 class BattleLog;
@@ -41,14 +40,14 @@ public:
     ConsoleUI(const ConsoleUI&) = delete;
     ConsoleUI& operator=(const ConsoleUI&) = delete;
 
-    // 输入结束时，读取接口返回空值。
-    std::optional<MainMenuChoice> readMainMenuChoice() const;
-    std::optional<int> readSaveSlotChoice(int lastSlot) const;
+    // 读取成功时写入引用参数，输入结束时返回 false。
+    bool readMainMenuChoice(MainMenuChoice& result) const;
+    bool readSaveSlotChoice(int lastSlot, int& slot) const;
     void showSaveSlots(const SaveSlots& slots) const;
 
-    std::optional<ProfessionChoice> readProfessionChoice() const;
-    std::optional<bool> confirmProfession(ProfessionChoice profession) const;
-    std::optional<std::string> readCharacterName() const;
+    bool readProfessionChoice(ProfessionChoice& result) const;
+    bool confirmProfession(ProfessionChoice profession, bool& confirmed) const;
+    bool readCharacterName(std::string& result) const;
 
     void showCharacterSummary(const std::string& name, ProfessionChoice profession) const;
     void showInstructions() const;
@@ -60,14 +59,14 @@ public:
     void showBattleSummary(const BattleLog& log) const;
     void showCharacterDetails(const Player& player, const Enemy& enemy) const;
 
-    std::optional<BattleAction> readBattleAction(const Player& player) const;
+    bool readBattleAction(const Player& player, BattleAction& result) const;
 
-    std::optional<StageChoice> readStageChoice() const;
-    std::optional<bool> readSaveRetry() const;
+    bool readStageChoice(StageChoice& result) const;
+    bool readSaveRetry(bool& retry) const;
     void showMessage(const std::string& message) const;
 
 private:
-    std::optional<int> readChoice(const char* prompt, int maxChoice) const;
+    bool readChoice(const char* prompt, int maxChoice, int& result) const;
     std::string healthBar(const Player& player) const;
     bool colorEnabled = false;
     unsigned long previousOutputMode = 0;

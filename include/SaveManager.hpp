@@ -1,7 +1,5 @@
 #pragma once
 
-#include <filesystem>
-#include <optional>
 #include <string>
 #include <vector>
 
@@ -35,18 +33,17 @@ enum class SaveWriteMode {
 
 class SaveManager {
 public:
-    SaveManager(std::filesystem::path directory, int stageCount);
+    SaveManager(std::string directory, int stageCount);
 
-    // 槽号从 1 开始，扫描目录失败时 readSlots 返回空值。
+    // 槽号从 1 开始，扫描目录失败时 readSlots 返回 false。
     SaveSlot readSlot(int slot) const;
-    std::optional<SaveSlots> readSlots() const;
-    std::optional<int> createSlot(const SaveData& data) const;
+    bool readSlots(SaveSlots& slots) const;
+    bool createSlot(const SaveData& data, int& slot) const;
     bool writeSlot(int slot, const SaveData& data, SaveWriteMode mode) const;
 
 private:
-    std::optional<std::vector<int>> findSlotNumbers() const;
-    std::filesystem::path slotPath(int slot) const;
+    bool findSlotNumbers(std::vector<int>& numbers) const;
 
-    std::filesystem::path directory;
+    std::string directory;
     int stageCount;
 };

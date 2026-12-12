@@ -28,7 +28,7 @@
 
 ### 1. 从启动到开战
 
-1. `main()` 找到项目的存档目录，创建 `Game`，进入 `Game::run()` 的菜单循环。
+1. `main()` 用当前目录下的 `data` 创建 `Game`，进入 `Game::run()` 的菜单循环。
 2. 选择「新建存档」时，`Game` 让 `ConsoleUI` 收集职业和名字。`SaveManager` 找到空槽、写好文件后，`Game` 才进入第 1 关。选择「读取存档」时，玩家从列表选槽号，`SaveManager` 读出角色信息，`Game` 恢复角色和关卡。
 3. `createPlayer()` 根据职业创建 `Warrior`、`Mage` 或 `Priest`。这三个类都继承 `Player`，每个玩家对象持有两个技能。`Game` 用同一套流程操作这些职业。
 4. `Game::runCampaign()` 按关卡表创建当前敌人，交给 `Battle::run()`。一场打完后，`Game` 根据胜负决定去下一关、显示通关或回主菜单。

@@ -7,8 +7,6 @@
 
 #include <string>
 
-namespace {
-
 void finishTurn(Character& character, BattleLog& log) {
     const int damage = character.tickBurn();
     if (damage > 0) {
@@ -42,11 +40,9 @@ void takeEnemyAction(EnemyIntent intent, Enemy& enemy, Player& player, BattleLog
     }
 }
 
-} // namespace
-
-std::optional<BattleResult> Battle::run(int stageNumber, const char* stageName,
-                                        Player& player, Enemy& enemy,
-                                        const ConsoleUI& ui) const {
+BattleResult Battle::run(int stageNumber, const char* stageName,
+                         Player& player, Enemy& enemy,
+                         const ConsoleUI& ui) const {
     BattleLog log;
 
     for (unsigned int round = 1; player.isAlive() && enemy.isAlive(); ++round) {
@@ -54,12 +50,12 @@ std::optional<BattleResult> Battle::run(int stageNumber, const char* stageName,
         ui.showBattleState(stageNumber, stageName, round, player, enemy, intent, log);
 
         while (true) {
-            const auto action = ui.readBattleAction(player);
-            if (!action) {
-                return std::nullopt;
+            BattleAction action;
+            if (!ui.readBattleAction(player, action)) {
+                return BattleResult::InputEnded;
             }
 
-            switch (*action) {
+            switch (action) {
                 case BattleAction::Quit:
                     return BattleResult::Retreated;
 
@@ -76,7 +72,7 @@ std::optional<BattleResult> Battle::run(int stageNumber, const char* stageName,
 
                 case BattleAction::FirstSkill:
                 case BattleAction::SecondSkill: {
-                    const int slot = *action == BattleAction::FirstSkill ? 0 : 1;
+                    const int slot = action == BattleAction::FirstSkill ? 0 : 1;
                     const Skill& skill = player.getSkill(slot);
                     const SkillInfo& info = skill.getInfo();
                     if (!player.spendMana(info.manaCost)) {

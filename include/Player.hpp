@@ -10,25 +10,24 @@
 
 struct ProfessionPreview;
 
-enum class CharacterField {
-    MaxHP,
-    HP,
-    MaxMP,
-    MP,
-    Status,
-    StatusRemainRounds,
-    Name,
-    Attack,
-    Defense,
-    Shield
-};
-
 class Character {
 public:
     // 用初始属性创建角色，开场时生命和法力都是满的。
     Character() = default;
     Character(std::string name, const Stats& stats);
     virtual ~Character() = default;
+
+    // 界面和战斗通过这些只读接口查询角色状态。
+    const std::string& getName() const;
+    int getMaxHp() const;
+    int getHp() const;
+    int getMaxMp() const;
+    int getMp() const;
+    int getAttack() const;
+    int getDefense() const;
+    int getShield() const;
+    const std::string& getStatus() const;
+    int getStatusRemainingRounds() const;
 
     // 通常先扣护盾，再扣生命。返回实际掉了多少生命。
     int takeDamage(int damage, bool ignoreShield = false);
@@ -55,9 +54,6 @@ protected:
     void recover();
 
 private:
-    template <CharacterField field>
-    friend auto getValue(const Character& character);
-
     std::string name;
     int maxHp = 0;
     int hp = 0;
@@ -70,34 +66,6 @@ private:
     int statusRemainRounds = 0;
     int burnDamage = 0;
 };
-
-// 在外面指定想看的字段，就能拿到对应的数字或文字。
-template <CharacterField field>
-auto getValue(const Character& character) {
-    if constexpr (field == CharacterField::MaxHP) {
-        return character.maxHp;
-    } else if constexpr (field == CharacterField::HP) {
-        return character.hp;
-    } else if constexpr (field == CharacterField::MaxMP) {
-        return character.maxMp;
-    } else if constexpr (field == CharacterField::MP) {
-        return character.mp;
-    } else if constexpr (field == CharacterField::Status) {
-        return character.status;
-    } else if constexpr (field == CharacterField::Name) {
-        return character.name;
-    } else if constexpr (field == CharacterField::Attack) {
-        return character.attack;
-    } else if constexpr (field == CharacterField::Defense) {
-        return character.defense;
-    } else if constexpr (field == CharacterField::Shield) {
-        return character.shield;
-    } else {
-        static_assert(field == CharacterField::StatusRemainRounds,
-                      "Unknown character field");
-        return character.statusRemainRounds;
-    }
-}
 
 class Player : public Character {
 public:

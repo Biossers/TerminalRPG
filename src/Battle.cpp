@@ -12,7 +12,7 @@ namespace {
 void finishTurn(Character& character, BattleLog& log) {
     const int damage = character.tickBurn();
     if (damage > 0) {
-        log.add(getValue<CharacterField::Name>(character)
+        log.add(character.getName()
             + "因灼烧损失 " + std::to_string(damage) + " 点生命。");
     }
 }
@@ -51,7 +51,7 @@ bool takePlayerAction(BattleAction action, Player& player, Enemy& enemy,
         case BattleAction::Attack:
             player.clearShield();
             dealDamage(player, enemy,
-                       physicalDamage(getValue<CharacterField::Attack>(player), enemy),
+                       physicalDamage(player.getAttack(), enemy),
                        "普通攻击", log);
             return true;
         case BattleAction::FirstSkill:
@@ -76,7 +76,7 @@ bool takePlayerAction(BattleAction action, Player& player, Enemy& enemy,
 
 void takeEnemyAction(EnemyIntent intent, Enemy& enemy, Player& player, BattleLog& log) {
     enemy.clearShield();
-    const int power = getValue<CharacterField::Attack>(enemy);
+    const int power = enemy.getAttack();
 
     switch (intent) {
         case EnemyIntent::Strike:
@@ -87,13 +87,13 @@ void takeEnemyAction(EnemyIntent intent, Enemy& enemy, Player& player, BattleLog
             break;
         case EnemyIntent::Guard:
             enemy.gainShield(12);
-            log.add(getValue<CharacterField::Name>(enemy) + "防御，获得 12 点护盾。");
+            log.add(enemy.getName() + "防御，获得 12 点护盾。");
             break;
         case EnemyIntent::Flame:
             dealDamage(enemy, player, power, "烈焰", log);
             if (player.isAlive()) {
                 player.applyBurn(4);
-                log.add(getValue<CharacterField::Name>(player) + "受到灼烧，持续两次结算。");
+                log.add(player.getName() + "受到灼烧，持续两次结算。");
             }
             break;
     }
@@ -140,6 +140,6 @@ std::optional<BattleResult> Battle::run(int stageNumber, const char* stageName, 
         ++round;
     }
 
-    ui.showBattleLog(log);
+    ui.showBattleSummary(log);
     return player.isAlive() ? BattleResult::Victory : BattleResult::Defeat;
 }

@@ -114,11 +114,11 @@
 | Battle | 敌人意图、技能费用和行动结算 | run |
 | ConsoleUI | 输入、显示、颜色和日志呈现 | readBattleAction、showBattleState、showMessage |
 | Game | 游戏入口和四关流程 | run、runNewGame、runLoadGame、runCampaign |
-| BattleLog | 最近六条战斗记录 | add、entries |
+| BattleLog | 用 vector 按产生顺序保存最近六条战斗记录 | add、entries |
 
 Player 与 Enemy 继承 Character。Warrior、Mage、Priest 继承 Player。Game 通过 unique_ptr<Player> 持有具体的玩家对象，每个 Player 组合两个由 unique_ptr<Skill> 持有的技能。Battle 按引用使用玩家和当前敌人。
 
-Battle 从 SkillInfo 中读取技能的费用及目标类型。通过 Skill::apply 执行效果，调用 Character 的方法修改状态，并将结果写入战斗日志。Character 的公开字段沿用 `getValue<字段>(对象)` 友元模板读取，定义留在 Player.hpp 中。
+Battle 从 SkillInfo 中读取技能的费用及目标类型。通过 Skill::apply 执行效果，调用 Character 的方法修改状态，并将结果写入战斗日志。Character 用 `getHp() const` 等只读成员函数提供状态查询，公开声明放在 Player.hpp 中。
 
 ## 7. 文件组织
 
@@ -228,7 +228,7 @@ Battle 从 SkillInfo 中读取技能的费用及目标类型。通过 Skill::apply 执行效果，调用
 | 虚析构与资源管理 | 基类指针管理派生对象，unique_ptr 自动释放 |
 | 对象组合 | 玩家拥有两个技能对象和药水数量 |
 | const 与引用 | 查询不修改对象，技能通过引用作用于目标 |
-| STL | 技能数组、字符串、日志队列 |
+| STL | 技能数组、字符串、战斗日志 vector 与结算时反转副本 |
 | 文件读写 | 用按需分配的存档槽演示退出重开后恢复角色和关卡 |
 
 建议演示顺序：选择职业 → 展示敌人意图 → 使用专属技能 → 展示防御或灼烧 → 战斗结束 → 解释技能接口及扩展方法。新增技能时仍需登记到职业配置，不能宣称完全不修改任何现有代码。

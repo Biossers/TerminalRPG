@@ -1,9 +1,9 @@
 #pragma once
 
 #include <algorithm>
-#include <deque>
 #include <string>
 #include <utility>
+#include <vector>
 
 struct Stats {
     int maxHp = 0;
@@ -24,17 +24,18 @@ class BattleLog {
 public:
     // 加一条行动记录，只保留最近六条。
     void add(std::string message) {
-        if (messages.size() == 6) {
-            messages.pop_front();
-        }
         messages.push_back(std::move(message));
+        if (messages.size() > maxEntries) {
+            messages.erase(messages.begin());
+        }
     }
 
-    // 把已有记录交给界面显示。
-    const std::deque<std::string>& entries() const {
+    // 按产生顺序提供只读记录，界面可以按需复制。
+    const std::vector<std::string>& entries() const {
         return messages;
     }
 
 private:
-    std::deque<std::string> messages;
+    static constexpr int maxEntries = 6;
+    std::vector<std::string> messages;
 };

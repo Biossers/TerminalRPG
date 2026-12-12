@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <iostream>
 #include <sstream>
+#include <vector>
 
 #ifdef _WIN32
 #ifndef NOMINMAX
@@ -27,12 +28,12 @@ const char* describeIntent(EnemyIntent intent) {
 }
 
 std::string statusText(const Character& character) {
-    const int rounds = getValue<CharacterField::StatusRemainRounds>(character);
+    const int rounds = character.getStatusRemainingRounds();
     if (rounds == 0) {
         return "正常";
     }
 
-    return getValue<CharacterField::Status>(character)
+    return character.getStatus()
         + "（剩余 " + std::to_string(rounds) + " 次）";
 }
 
@@ -42,10 +43,21 @@ void showSkill(const SkillInfo& skill) {
 }
 
 void showStats(const Character& character) {
-    std::cout << getValue<CharacterField::Name>(character)
-              << "  攻击 " << getValue<CharacterField::Attack>(character)
-              << "  防御 " << getValue<CharacterField::Defense>(character)
+    std::cout << character.getName()
+              << "  攻击 " << character.getAttack()
+              << "  防御 " << character.getDefense()
               << "  状态 " << statusText(character) << '\n';
+}
+
+void printBattleEntries(const std::vector<std::string>& entries, const char* title) {
+    if (entries.empty()) {
+        return;
+    }
+
+    std::cout << '\n' << title << '\n';
+    for (const std::string& entry : entries) {
+        std::cout << "  " << entry << '\n';
+    }
 }
 
 } // namespace
@@ -186,30 +198,28 @@ void ConsoleUI::showBattleState(int stageNumber, const char* stageName, unsigned
                                 const BattleLog& log) const {
     std::cout << "\n========== 第 " << stageNumber << " 关  " << stageName
               << "  第 " << round << " 回合 ==========\n"
-              << getValue<CharacterField::Name>(player) << "（" << player.getProfessionName() << "）"
-              << "  生命 " << healthBar(player) << ' ' << getValue<CharacterField::HP>(player)
-              << '/' << getValue<CharacterField::MaxHP>(player) << '\n'
-              << "法力 " << getValue<CharacterField::MP>(player)
-              << '/' << getValue<CharacterField::MaxMP>(player)
-              << "  护盾 " << getValue<CharacterField::Shield>(player)
+              << player.getName() << "（" << player.getProfessionName() << "）"
+              << "  生命 " << healthBar(player) << ' ' << player.getHp()
+              << '/' << player.getMaxHp() << '\n'
+              << "法力 " << player.getMp()
+              << '/' << player.getMaxMp()
+              << "  护盾 " << player.getShield()
               << "  药水 " << player.getPotionCount()
               << "  状态 " << statusText(player) << '\n'
-              << getValue<CharacterField::Name>(enemy)
-              << "  生命 " << getValue<CharacterField::HP>(enemy)
-              << '/' << getValue<CharacterField::MaxHP>(enemy)
-              << "  护盾 " << getValue<CharacterField::Shield>(enemy)
+              << enemy.getName()
+              << "  生命 " << enemy.getHp()
+              << '/' << enemy.getMaxHp()
+              << "  护盾 " << enemy.getShield()
               << "  状态 " << statusText(enemy) << '\n'
               << "敌人意图：" << describeIntent(intent) << '\n';
-    showBattleLog(log);
+    printBattleEntries(log.entries(), "最近行动");
 }
 
-void ConsoleUI::showBattleLog(const BattleLog& log) const {
-    if (!log.entries().empty()) {
-        std::cout << "\n最近行动\n";
-        for (const auto& line : log.entries()) {
-            std::cout << "  " << line << '\n';
-        }
-    }
+void ConsoleUI::showBattleSummary(const BattleLog& log) const {
+    // 结算先显示最新行动，反转副本可以保留日志原来的顺序。
+    std::vector<std::string> newestFirst = log.entries();
+    std::reverse(newestFirst.begin(), newestFirst.end());
+    printBattleEntries(newestFirst, "结算记录（最新行动在前）");
 }
 
 void ConsoleUI::showCharacterDetails(const Player& player, const Enemy& enemy) const {
@@ -280,8 +290,8 @@ std::optional<int> ConsoleUI::readChoice(const char* prompt, int maxChoice) cons
 
 std::string ConsoleUI::healthBar(const Player& player) const {
     constexpr int width = 12;
-    const int hp = getValue<CharacterField::HP>(player);
-    const int maxHp = std::max(1, getValue<CharacterField::MaxHP>(player));
+    const int hp = player.getHp();
+    const int maxHp = std::max(1, player.getMaxHp());
     const int filled = static_cast<int>(static_cast<long long>(hp) * width / maxHp);
     const std::string bar = '[' + std::string(filled, '#') + std::string(width - filled, '-') + ']';
     if (!colorEnabled) {

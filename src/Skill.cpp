@@ -25,7 +25,7 @@ public:
 
     void apply(Character& user, Character& target, BattleLog& log) const override {
         const int damage = physical
-            ? physicalDamage(getValue<CharacterField::Attack>(user) + power, target)
+            ? physicalDamage(user.getAttack() + power, target)
             : power;
         dealDamage(user, target, damage, getInfo().name, log);
     }
@@ -53,7 +53,7 @@ public:
         dealDamage(user, target, 22, getInfo().name, log);
         if (target.isAlive()) {
             target.applyBurn(6);
-            log.add(getValue<CharacterField::Name>(target) + "受到灼烧，持续两次结算。");
+            log.add(target.getName() + "受到灼烧，持续两次结算。");
         }
     }
 };
@@ -100,17 +100,17 @@ std::unique_ptr<Skill> makeSkill(SkillKind kind) {
 
 int physicalDamage(int power, const Character& target) {
     // 防御可以减伤，但物理攻击至少造成一点伤害。
-    return std::max(1, power - getValue<CharacterField::Defense>(target));
+    return std::max(1, power - target.getDefense());
 }
 
 void dealDamage(const Character& user, Character& target, int damage,
                 const char* action, BattleLog& log) {
-    const int shieldBefore = getValue<CharacterField::Shield>(target);
+    const int shieldBefore = target.getShield();
     const int damageTaken = target.takeDamage(damage);
-    const int blocked = shieldBefore - getValue<CharacterField::Shield>(target);
+    const int blocked = shieldBefore - target.getShield();
 
-    std::string result = getValue<CharacterField::Name>(user) + "使用" + action
-        + "，" + getValue<CharacterField::Name>(target)
+    std::string result = user.getName() + "使用" + action
+        + "，" + target.getName()
         + "损失 " + std::to_string(damageTaken) + " 点生命";
     if (blocked > 0) {
         result += "（护盾吸收 " + std::to_string(blocked) + "）";

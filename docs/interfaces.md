@@ -33,7 +33,9 @@
 
 | 接口 | 调用约定 |
 | --- | --- |
-| `getValue<field>(const Character&)` | 用 CharacterField 指定字段，按值返回 int 或 std::string。 |
+| Character::getHp()、getMaxHp()、getMp()、getMaxMp() | 只读查询生命和法力的当前值或上限，返回 int。 |
+| Character::getAttack()、getDefense()、getShield()、getStatusRemainingRounds() | 只读查询攻击、防御、护盾和状态剩余次数，返回 int。 |
+| Character::getName()、getStatus() | 只读查询名字和状态，返回有效期随角色对象的 const std::string&。 |
 | Character(std::string, const Stats&) | 创建满生命、满法力的角色。 |
 | Character::takeDamage(int, bool ignoreShield = false) | 返回实际扣除的生命。默认先扣护盾，灼烧可以绕过护盾。 |
 | Character::heal(int)、spendMana(int) | 治疗返回实际恢复生命，扣法力成功返回 true。 |
@@ -45,10 +47,8 @@
 | Skill::getInfo()、apply(Character&, Character&, BattleLog&) | 读取技能名称、消耗与目标类型；执行效果并写入日志。扣费由 Battle 负责。 |
 | Enemy::planAction(unsigned int) const | 按从 1 开始的回合编号，返回当前敌人意图。 |
 
-Character 的数值字段包括 MaxHP、HP、MaxMP、MP、Attack、Defense、Shield 和 StatusRemainRounds；Name 和 Status 返回字符串。
-
 ## 战斗
 
 Battle::run(int, const char*, Player&, Enemy&, const ConsoleUI&) 接收关卡编号、关卡名称、玩家和敌人，以引用使用对象。返回胜利、战败或撤退。输入结束时返回 std::nullopt。
 
-BattleLog::add(std::string) 保留最近六条记录。ConsoleUI::showBattleState 用当前回合、敌人意图和日志渲染界面。
+BattleLog::add(std::string) 保留最近六条记录。BattleLog::entries() 返回按产生顺序排列的只读 vector 引用。ConsoleUI::showBattleState 按原顺序显示日志，ConsoleUI::showBattleSummary 复制并反转记录，把最新行动显示在前。

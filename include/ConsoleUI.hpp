@@ -3,27 +3,16 @@
 #include "SaveManager.hpp"
 
 #include <string>
+#include <vector>
 
 class BattleLog;
+class Character;
 class Enemy;
 class Player;
 enum class EnemyIntent;
 
-enum class MainMenuChoice {
-    Exit = 0,
-    NewSave,
-    Load,
-    Instructions
-};
-
-enum class StageChoice {
-    Back = 0,
-    Continue,
-    Save,
-    SaveAs
-};
-
 enum class BattleAction {
+    InputEnded = -1,
     Quit = 0,
     Attack,
     FirstSkill,
@@ -35,32 +24,32 @@ enum class BattleAction {
 
 class ConsoleUI {
 public:
-    // 读取成功时写入引用参数，输入结束时返回 false。
-    bool readMainMenuChoice(MainMenuChoice& result) const;
-    bool readSaveSlotChoice(int& slot) const;
-    void showSaveSlots(const SaveSlots& slots) const;
-
-    bool readProfessionChoice(ProfessionChoice& result) const;
-    bool confirmProfession(const Player& preview, bool& confirmed) const;
-    bool readCharacterName(std::string& result) const;
-
-    void showCharacterSummary(const std::string& name, ProfessionChoice profession) const;
+    // 数字菜单直接返回选项。0 是玩家的选择，-1 表示输入已结束。
+    int mainMenu() const;
     void showInstructions() const;
 
+    int professionMenu() const;
+    int confirmProfession(const Player& preview) const;
+    std::string readCharacterName() const;
+    void showCharacterSummary(const std::string& name, ProfessionChoice profession) const;
+
+    BattleAction battleMenu(const Player& player) const;
     void showBattleState(int stageNumber, const char* stageName, unsigned int round,
                          const Player& player, const Enemy& enemy, EnemyIntent intent,
                          const BattleLog& log) const;
-
     void showBattleSummary(const BattleLog& log) const;
-    void showCharacterDetails(const Player& player, const Enemy& enemy) const;
+    void showCharacterDetails(const Character& character) const;
 
-    bool readBattleAction(const Player& player, BattleAction& result) const;
-
-    bool readStageChoice(StageChoice& result) const;
-    bool readSaveRetry(bool& retry) const;
+    int stageMenu() const;
+    void showSaveSlots(const SaveSlots& slots) const;
+    int readSaveSlot() const;
+    int saveRetryMenu() const;
     void showMessage(const std::string& message) const;
 
 private:
-    bool readChoice(const char* prompt, int maxChoice, int& result) const;
+    int readChoice(const char* prompt, int maxChoice) const;
     std::string healthBar(const Player& player) const;
+    std::string statusText(const Character& character) const;
+    const char* describeIntent(EnemyIntent intent) const;
+    void printBattleEntries(const std::vector<std::string>& entries, const char* title) const;
 };

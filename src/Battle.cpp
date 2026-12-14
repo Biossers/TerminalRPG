@@ -48,17 +48,18 @@ Battle::TurnResult Battle::takePlayerAction(Player& player, Enemy& enemy,
                                             const ConsoleUI& ui, BattleLog& log) const {
     // 查看状态或行动失败时允许重选，保留旧护盾和本轮敌人的意图。
     while (true) {
-        BattleAction action;
-        if (!ui.readBattleAction(player, action)) {
-            return TurnResult::InputEnded;
-        }
-
+        const BattleAction action = ui.battleMenu(player);
         switch (action) {
+            case BattleAction::InputEnded:
+                return TurnResult::InputEnded;
+
             case BattleAction::Quit:
                 return TurnResult::Retreated;
 
             case BattleAction::Inspect:
-                ui.showCharacterDetails(player, enemy);
+                ui.showMessage("角色状态");
+                ui.showCharacterDetails(player);
+                ui.showCharacterDetails(enemy);
                 continue;
 
             case BattleAction::Attack: {

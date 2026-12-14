@@ -108,15 +108,15 @@
 | Character | ÉúÃü¡¢·¨Á¦¡¢»¤¶ÜºÍ×ÆÉÕµÈ¹«¹²×´Ì¬ | takeDamage¡¢heal¡¢spendMana¡¢isAlive |
 | Player | Íæ¼ÒÖ°Òµ¡¢¼¼ÄÜºÍÒ©Ë® | getProfessionName¡¢getSkill¡¢usePotion¡¢rest |
 | Enemy | °´¹Ø¿¨ĞĞ¶¯±í¹æ»®ÒâÍ¼ | planAction |
-| ProfessionPreview | Ö°ÒµÔ¤ÀÀºÍ³õÊ¼ÅäÖÃ | name¡¢style¡¢stats |
-| Warrior / Mage / Priest | ÈıÖÖ¿ÉÑ¡Íæ¼Ò½ÇÉ« | ¼Ì³Ğ Player£¬ÔÚ¹¹Ôìº¯ÊıÖĞ´´½¨Á½¸ö¾ßÌå¼¼ÄÜ |
+| ProfessionInfo | Ö°ÒµÔ¤ÀÀºÍ³õÊ¼ÅäÖÃ | name¡¢style¡¢stats |
+| Warrior / Mage / Priest | ÈıÖÖ¿ÉÑ¡Íæ¼Ò½ÇÉ« | ¼Ì³Ğ Player£¬Ö±½Ó³ÖÓĞÁ½¸ö¼¼ÄÜ³ÉÔ±²¢ÖØĞ´ getSkill |
 | Skill | ¼¼ÄÜÍ³Ò»½Ó¿Ú | getName¡¢getDescription¡¢getManaCost¡¢apply |
 | Battle | µĞÈËÒâÍ¼¡¢¼¼ÄÜ·ÑÓÃºÍĞĞ¶¯½áËã | run |
-| ConsoleUI | ÊäÈë¡¢ÎÄ±¾ÏÔÊ¾ºÍÈÕÖ¾³ÊÏÖ | readBattleAction¡¢showBattleState¡¢showMessage |
+| ConsoleUI | ÊäÈë¡¢ÎÄ±¾ÏÔÊ¾ºÍÈÕÖ¾³ÊÏÖ | battleMenu¡¢showBattleState¡¢showMessage |
 | Game | ÓÎÏ·Èë¿ÚºÍËÄ¹ØÁ÷³Ì | run¡¢runNewGame¡¢runLoadGame¡¢runCampaign |
 | BattleLog | ÓÃ vector °´²úÉúË³Ğò±£´æ×î½üÁùÌõÕ½¶·¼ÇÂ¼ | add¡¢entries |
 
-Player Óë Enemy ¼Ì³Ğ Character¡£Warrior¡¢Mage¡¢Priest ¼Ì³Ğ Player¡£Game Í¨¹ı unique_ptr<Player> ³ÖÓĞ¾ßÌåµÄÍæ¼Ò¶ÔÏó£¬Ã¿¸ö Player ×éºÏÁ½¸öÓÉ unique_ptr<Skill> ³ÖÓĞµÄ¼¼ÄÜ¡£Battle °´ÒıÓÃÊ¹ÓÃÍæ¼ÒºÍµ±Ç°µĞÈË¡£
+Player Óë Enemy ¼Ì³Ğ Character¡£Warrior¡¢Mage¡¢Priest ¼Ì³Ğ Player¡£Game Í¨¹ı unique_ptr<Player> ³ÖÓĞ¾ßÌåµÄÍæ¼Ò¶ÔÏó£¬¸÷Ö°ÒµÓÃ³ÉÔ±¶ÔÏó±£´æÁ½¸ö¹Ì¶¨¼¼ÄÜ¡£Player ÉùÃ÷´¿Ğéº¯Êı getSkill£¬¹©½çÃæºÍÕ½¶·°´±àºÅ¶ÁÈ¡¼¼ÄÜ¡£Battle °´ÒıÓÃÊ¹ÓÃÍæ¼ÒºÍµ±Ç°µĞÈË¡£
 
 Battle µ÷ÓÃ Skill::getManaCost() ¶ÁÈ¡·¨Á¦ÏûºÄ¡£¾ßÌå¼¼ÄÜÔÚ Skill::apply ÖĞ¾ö¶¨¶ÔË­ÉúĞ§£¬µ÷ÓÃ Character µÄ·½·¨ĞŞ¸Ä×´Ì¬£¬²¢½«½á¹ûĞ´ÈëÕ½¶·ÈÕÖ¾¡£Character ÓÃ `getHp() const` µÈÖ»¶Á³ÉÔ±º¯ÊıÌá¹©×´Ì¬²éÑ¯£¬¹«¿ªÉùÃ÷·ÅÔÚ Character.hpp ÖĞ¡£
 
@@ -124,7 +124,7 @@ Battle µ÷ÓÃ Skill::getManaCost() ¶ÁÈ¡·¨Á¦ÏûºÄ¡£¾ßÌå¼¼ÄÜÔÚ Skill::apply ÖĞ¾ö¶¨¶ÔË
 
 - include/ ·ÅÖÃ GameTypes.hpp¡¢Character.hpp¡¢Player.hpp¡¢Enemy.hpp¡¢Profession.hpp¡¢Skill.hpp¡¢Battle.hpp¡¢ConsoleUI.hpp¡¢SaveManager.hpp ºÍ Game.hpp¡£
 - src/ ·ÅÖÃ¸÷ÀàÊµÏÖ¡£Character ºÍ Player ·Ö±ğÔÚ Character.cpp ºÍ Player.cpp ÖĞ£¬ÈıÖÖÖ°Òµ¹¹Ôìº¯ÊıÔÚ Profession.cpp ÖĞ£¬¾ßÌå¼¼ÄÜÔÚ Skill.cpp ÖĞ¡£
-- main.cpp ´´½¨ Game ²¢µ÷ÓÃ run()¡£ÓÃ README.md µÄ g++ ÃüÁîÈ«Á¿±àÒë£¬Play.cmd Æô¶¯ build/TerminalRPG.exe¡£
+- main.cpp ´´½¨ Game ²¢µ÷ÓÃ run()¡£ÓÃ README.md µÄ g++ ÃüÁîÈ«Á¿±àÒë£¬´ÓÏîÄ¿¸ùÄ¿Â¼Æô¶¯ build/TerminalRPG.exe¡£
 - docs/ ¼ÇÂ¼Éè¼Æ¡¢½Ó¿Ú¡¢½ø¶È¡¢¾ö²ßºÍÈÎÎñ½»½Ó¡£data/ ÓÃÓÚÊÖ¶¯´æµµ¡£
 
 ## 8. Ò»´Î¼¼ÄÜµ÷ÓÃµÄÍêÕû¹ı³Ì
@@ -226,12 +226,12 @@ Battle µ÷ÓÃ Skill::getManaCost() ¶ÁÈ¡·¨Á¦ÏûºÄ¡£¾ßÌå¼¼ÄÜÔÚ Skill::apply ÖĞ¾ö¶¨¶ÔË
 | ¼Ì³ĞÓë³éÏóÀà | Character¡¢Player µÄÅÉÉúÀàºÍ Skill ³éÏó½Ó¿Ú |
 | Ğéº¯ÊıÓë¶¯Ì¬°ó¶¨ | Í³Ò»µ÷ÓÃ²»Í¬Ö°Òµ»ò¼¼ÄÜĞĞÎª |
 | ĞéÎö¹¹Óë×ÊÔ´¹ÜÀí | »ùÀàÖ¸Õë¹ÜÀíÅÉÉú¶ÔÏó£¬unique_ptr ×Ô¶¯ÊÍ·Å |
-| ¶ÔÏó×éºÏ | Íæ¼ÒÓµÓĞÁ½¸ö¼¼ÄÜ¶ÔÏóºÍÒ©Ë®ÊıÁ¿ |
+| ¶ÔÏó×éºÏ | Character ÓÃ Stats ±£´æ»ù´¡ÊôĞÔ£¬Ã¿¸öÖ°ÒµÖ±½Ó³ÖÓĞÁ½¸ö¼¼ÄÜ¶ÔÏó |
 | const ÓëÒıÓÃ | ²éÑ¯²»ĞŞ¸Ä¶ÔÏó£¬¼¼ÄÜÍ¨¹ıÒıÓÃ×÷ÓÃÓÚÄ¿±ê |
-| STL | ¼¼ÄÜÊı×é¡¢×Ö·û´®¡¢Õ½¶·ÈÕÖ¾ vector Óë½áËãÊ±·´×ª¸±±¾ |
-| ÎÄ¼ş¶ÁĞ´ | ÓÃÊ®¸ö¹Ì¶¨µÄ´æµµ²ÛÑİÊ¾ÍË³öÖØ¿ªºó»Ö¸´½ÇÉ«ºÍ¹Ø¿¨ |
+| STL | ´æµµ²ÛÎ»Êı×é¡¢×Ö·û´®¡¢Õ½¶·ÈÕÖ¾ vector Óë½áËãÊ±·´×ª¸±±¾ |
+| ÎÄ¼ş¶ÁĞ´ | ÓÃÎÄ¼şÁ÷·ÖÈıĞĞ±£´æ½ÇÉ«Ãû¡¢Ö°Òµ±àºÅºÍÏÂÒ»¹Ø±àºÅ£¬ÍË³öÖØ¿ªºó¶Áµµ |
 
-½¨ÒéÑİÊ¾Ë³Ğò£ºÑ¡ÔñÖ°Òµ ¡ú Õ¹Ê¾µĞÈËÒâÍ¼ ¡ú Ê¹ÓÃ×¨Êô¼¼ÄÜ ¡ú Õ¹Ê¾·ÀÓù»ò×ÆÉÕ ¡ú Õ½¶·½áÊø ¡ú ½âÊÍ¼¼ÄÜ½Ó¿Ú¼°À©Õ¹·½·¨¡£ĞÂÔö¼¼ÄÜÊ±ÈÔĞèÔÚ¶ÔÓ¦Ö°ÒµµÄ¹¹Ôìº¯ÊıÖĞ×°Åä£¬²»ÄÜĞû³ÆÍêÈ«²»ĞŞ¸ÄÈÎºÎÏÖÓĞ´úÂë¡£
+½¨ÒéÑİÊ¾Ë³Ğò£ºÑ¡ÔñÖ°Òµ ¡ú Õ¹Ê¾µĞÈËÒâÍ¼ ¡ú Ê¹ÓÃ×¨Êô¼¼ÄÜ ¡ú Õ¹Ê¾·ÀÓù»ò×ÆÉÕ ¡ú Õ½¶·½áÊø ¡ú ½âÊÍ¼¼ÄÜ½Ó¿Ú¼°À©Õ¹·½·¨¡£Ìæ»»Ä³Ïî¼¼ÄÜÊ±£¬ĞŞ¸Ä¶ÔÓ¦Ö°ÒµµÄ³ÉÔ±ÉùÃ÷ºÍ getSkill ·µ»ØµÄ¶ÔÏó¡£
 
 ## 13. ¿Î³Ì°æ·¶Î§
 

@@ -5,7 +5,7 @@
 
 class Game {
 public:
-    explicit Game(const std::string& saveDirectory);
+    Game();
     void run();
 
 private:

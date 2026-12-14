@@ -11,7 +11,7 @@ chcp 936
 .\build\TerminalRPG.exe
 ~~~
 
-游戏使用当前目录下的 `data` 保存进度。也可以运行或双击项目根目录的 `Play.cmd`，它会切换到项目根目录并设置中文代码页。
+游戏使用当前目录下的 `data` 保存进度。从项目根目录启动，才会使用项目里的存档。
 
 进入游戏前，先选 `1` 新建存档或 `2` 读取存档，开档成功后进入战斗。
 
@@ -36,6 +36,18 @@ chcp 936
 
 项目怎么启动、战斗和存读档，以及答辩时的演示步骤，见[设计说明](docs/design.md)。
 
+新存档每行记录一项内容。例如，角色小明选了战士，下次进入第 2 关，文件内容如下。
+
+~~~text
+小明
+1
+2
+~~~
+
+第二行的职业编号为 1 战士、2 法师、3 牧师。旧版四行存档仍能读取，更新当前档时才转换为三行。旧版程序无法读取新格式。想保留旧格式时可选「另存到新槽」。
+
+同一时间只运行一个游戏实例来保存进度。若保存被中断并留下同槽的 `save_编号.txt.tmp`，先退出游戏并把该临时文件移到其他目录备份，再重试保存。
+
 ## 重新编译
 
 在项目根目录的 PowerShell 中使用 MinGW g++ 编译全部源文件。项目源码使用 GBK。
@@ -45,12 +57,25 @@ $sources = (Get-ChildItem .\src\*.cpp -File).FullName
 g++ -std=c++17 -Wall -Wextra -pedantic -O2 -static -finput-charset=GBK -fexec-charset=GBK @sources -o build/TerminalRPG.exe
 ~~~
 
+## 独立角色测试
+
+在项目根目录的 PowerShell 中执行以下命令。测试有自己的 main 函数，只链接所需的游戏模块，不会读写存档。
+
+~~~powershell
+chcp 936
+g++ -std=c++17 -Wall -Wextra -Werror -pedantic -static -finput-charset=GBK -fexec-charset=GBK tests/testCharacter.cpp src/Character.cpp src/Player.cpp src/Profession.cpp src/Skill.cpp -o build/testCharacter.exe
+.\build\testCharacter.exe
+~~~
+
+测试用 `assert` 检查基础属性、治疗上限、护盾、灼烧、药水、休整以及各职业的技能顺序和越界处理。请保持断言开启，编译时不要添加 `-DNDEBUG`。
+
 ## 目录
 
 | 路径 | 用途 |
 | --- | --- |
 | include/ | 类声明、角色只读接口和公共类型 |
 | src/ | 各模块实现，main.cpp 为程序入口 |
+| tests/ | 独立的角色与技能测试 |
 | docs/ | 玩法设计、公共接口、项目进度 |
 | build/ | Windows 可执行文件 |
 | data/ | 按槽号保存的存档文件 |

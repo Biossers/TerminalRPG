@@ -2,37 +2,56 @@
 
 #include "Player.hpp"
 
+#include <memory>
+#include <string>
+
+// 职业编号也写入存档，调整菜单时要保留已有编号。
 enum class ProfessionChoice {
     Back = 0,
-    Warrior,
-    Mage,
-    Priest
+    Warrior = 1,
+    Mage = 2,
+    Priest = 3
 };
 
 inline constexpr int professionCount = static_cast<int>(ProfessionChoice::Priest);
 
-struct ProfessionPreview {
-    const char* name;
-    const char* style;
+struct ProfessionInfo {
+    std::string name;
+    std::string style;
     Stats stats;
 };
 
 // 职业列表和角色构造函数共用初始属性。
-const ProfessionPreview& getProfessionPreview(ProfessionChoice profession);
+const ProfessionInfo& getProfessionInfo(ProfessionChoice profession);
 
 class Warrior final : public Player {
 public:
-    explicit Warrior(std::string name);
+    Warrior(const std::string& name);
+    const Skill& getSkill(std::size_t index) const override;
+
+private:
+    HeavyStrike heavyStrike;
+    IronWall ironWall;
 };
 
 class Mage final : public Player {
 public:
-    explicit Mage(std::string name);
+    Mage(const std::string& name);
+    const Skill& getSkill(std::size_t index) const override;
+
+private:
+    Fireball fireball;
+    ArcaneBlast arcaneBlast;
 };
 
 class Priest final : public Player {
 public:
-    explicit Priest(std::string name);
+    Priest(const std::string& name);
+    const Skill& getSkill(std::size_t index) const override;
+
+private:
+    Heal healSkill;
+    Smite smite;
 };
 
 // 职业预览、新建角色和读档共用相同的创建过程。

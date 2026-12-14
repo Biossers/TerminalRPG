@@ -4,14 +4,14 @@
 
 #include <string>
 
-Skill::Skill(const char* name, const char* description, int manaCost)
+Skill::Skill(const std::string& name, const std::string& description, int manaCost)
     : name(name), description(description), manaCost(manaCost) {}
 
-const char* Skill::getName() const {
+const std::string& Skill::getName() const {
     return name;
 }
 
-const char* Skill::getDescription() const {
+const std::string& Skill::getDescription() const {
     return description;
 }
 

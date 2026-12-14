@@ -6,7 +6,7 @@
 
 class Character {
 public:
-    Character(std::string name, const Stats& stats);
+    Character(const std::string& name, const Stats& baseStats);
     virtual ~Character() = default;
 
     const std::string& getName() const;
@@ -41,12 +41,9 @@ protected:
 
 private:
     std::string name;
-    int maxHp = 0;
-    int hp = 0;
-    int maxMp = 0;
-    int mp = 0;
-    int attack = 0;
-    int defense = 0;
+    Stats stats;  // 基础属性与战斗中变化的数值分开保存。
+    int hp;
+    int mp;
     int shield = 0;
     int burnRounds = 0;
     int burnDamage = 0;
@@ -54,4 +51,4 @@ private:
 
 // 普通攻击和技能共用伤害结算及日志格式。
 void dealDamage(const Character& user, Character& target, int damage,
-                const char* action, BattleLog& log);
+                const std::string& action, BattleLog& log);

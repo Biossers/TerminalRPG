@@ -1,23 +1,20 @@
 #include "../include/Character.hpp"
 
 #include <algorithm>
-#include <utility>
 
-Character::Character(std::string name, const Stats& stats)
-    : name(std::move(name)),
-      maxHp(std::max(0, stats.maxHp)),
-      hp(maxHp),
-      maxMp(std::max(0, stats.maxMp)),
-      mp(maxMp),
-      attack(std::max(0, stats.attack)),
-      defense(std::max(0, stats.defense)) {}
+Character::Character(const std::string& name, const Stats& baseStats)
+    : name(name),
+      stats{std::max(0, baseStats.maxHp), std::max(0, baseStats.maxMp),
+            std::max(0, baseStats.attack), std::max(0, baseStats.defense)},
+      hp(stats.maxHp),
+      mp(stats.maxMp) {}
 
 const std::string& Character::getName() const {
     return name;
 }
 
 int Character::getMaxHp() const {
-    return maxHp;
+    return stats.maxHp;
 }
 
 int Character::getHp() const {
@@ -25,7 +22,7 @@ int Character::getHp() const {
 }
 
 int Character::getMaxMp() const {
-    return maxMp;
+    return stats.maxMp;
 }
 
 int Character::getMp() const {
@@ -33,11 +30,11 @@ int Character::getMp() const {
 }
 
 int Character::getAttack() const {
-    return attack;
+    return stats.attack;
 }
 
 int Character::getDefense() const {
-    return defense;
+    return stats.defense;
 }
 
 int Character::getShield() const {
@@ -50,7 +47,7 @@ int Character::getBurnRounds() const {
 
 int Character::calculatePhysicalDamage(int power) const {
     // 防御可以减伤，但物理攻击至少造成一点伤害。
-    return std::max(1, power - defense);
+    return std::max(1, power - stats.defense);
 }
 
 int Character::takeDamage(int damage, bool ignoreShield) {
@@ -67,13 +64,17 @@ int Character::takeDamage(int damage, bool ignoreShield) {
 }
 
 int Character::heal(int amount) {
-    if (!isAlive()) {
+    if (!isAlive() || amount <= 0) {
         return 0;
     }
 
-    const int restored = std::clamp(amount, 0, maxHp - hp);
-    hp += restored;
-    return restored;
+    // 先限制治疗量，避免超过生命上限。药水根据实际恢复量决定是否消耗。
+    const int missingHp = stats.maxHp - hp;
+    if (amount > missingHp) {
+        amount = missingHp;
+    }
+    hp += amount;
+    return amount;
 }
 
 bool Character::spendMana(int amount) {
@@ -118,15 +119,15 @@ int Character::tickBurn() {
 }
 
 void Character::recover() {
-    hp = maxHp;
-    mp = maxMp;
+    hp = stats.maxHp;
+    mp = stats.maxMp;
     clearShield();
     burnRounds = 0;
     burnDamage = 0;
 }
 
 void dealDamage(const Character& user, Character& target, int damage,
-                const char* action, BattleLog& log) {
+                const std::string& action, BattleLog& log) {
     const int shieldBefore = target.getShield();
     const int damageTaken = target.takeDamage(damage);
     const int blocked = shieldBefore - target.getShield();

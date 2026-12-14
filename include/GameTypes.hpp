@@ -1,7 +1,6 @@
 #pragma once
 
 #include <string>
-#include <utility>
 #include <vector>
 
 struct Stats {
@@ -27,8 +26,8 @@ inline bool isValidCharacterName(const std::string& name) {
 
 class BattleLog {
 public:
-    void add(std::string message) {
-        messages.push_back(std::move(message));
+    void add(const std::string& message) {
+        messages.push_back(message);
         if (messages.size() > maxEntries) {
             messages.erase(messages.begin());
         }

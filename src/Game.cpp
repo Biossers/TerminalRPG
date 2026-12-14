@@ -4,7 +4,7 @@
 #include "../include/Enemy.hpp"
 #include "../include/Profession.hpp"
 
-#include <array>
+#include <iterator>
 
 namespace {
 
@@ -17,7 +17,7 @@ struct Stage {
     Enemy::Pattern pattern;
 };
 
-constexpr std::array<Stage, 4> stages{{
+const Stage stages[] = {
     {"旧城门", "关卡守卫", {60, 0, 14, 4},
         {Intent::Strike, Intent::Strike, Intent::Heavy, Intent::Guard}},
     {"余烬回廊", "灰烬术士", {76, 0, 14, 3},
@@ -26,62 +26,70 @@ constexpr std::array<Stage, 4> stages{{
         {Intent::Strike, Intent::Heavy, Intent::Guard, Intent::Strike}},
     {"灰烬王座", "灰烬领主", {135, 0, 19, 6},
         {Intent::Strike, Intent::Flame, Intent::Heavy, Intent::Guard}}
-}};
+};
+
+const int stageCount = static_cast<int>(std::size(stages));
 
 } // namespace
 
-Game::Game(const std::string& saveDirectory)
-    : saves(saveDirectory, static_cast<int>(stages.size())) {}
+Game::Game()
+    : saves("data", stageCount) {}
 
 void Game::run() {
-    MainMenuChoice choice;
-    while (ui.readMainMenuChoice(choice)) {
-        switch (choice) {
-            case MainMenuChoice::Exit:
-                return;
-            case MainMenuChoice::NewSave:
+    while (true) {
+        switch (ui.mainMenu()) {
+            case 1:
                 if (!runNewGame()) {
                     return;
                 }
                 break;
-            case MainMenuChoice::Instructions:
-                ui.showInstructions();
-                break;
-            case MainMenuChoice::Load:
+            case 2:
                 if (!runLoadGame()) {
                     return;
                 }
                 break;
+            case 3:
+                ui.showInstructions();
+                break;
+            case 0:
+            case -1:
+                return;
         }
     }
 }
 
 bool Game::runNewGame() {
-    ProfessionChoice profession;
-    while (ui.readProfessionChoice(profession)) {
-        if (profession == ProfessionChoice::Back) {
+    while (true) {
+        const int choice = ui.professionMenu();
+        if (choice == -1) {
+            return false;
+        }
+        if (choice == 0) {
             return true;
         }
 
-        bool confirmed;
-        // 用真实职业预览技能，避免在菜单中重复配置。
-        const auto preview = createPlayer(profession, "");
-        if (!ui.confirmProfession(*preview, confirmed)) {
+        const ProfessionChoice profession = static_cast<ProfessionChoice>(choice);
+        int confirmed;
+        {
+            // 离开这个作用域就销毁预览角色及其技能。
+            const auto preview = createPlayer(profession, "");
+            confirmed = ui.confirmProfession(*preview);
+        }
+        if (confirmed == -1) {
             return false;
         }
-        if (!confirmed) {
+        if (confirmed == 0) {
             continue;
         }
 
-        std::string name;
-        if (!ui.readCharacterName(name)) {
+        const std::string name = ui.readCharacterName();
+        if (name.empty()) {
             return false;
         }
 
         const SaveData save{name, profession, 1};
         return startNewCampaign(save);
     }
-    return false;
 }
 
 bool Game::startNewCampaign(const SaveData& save) {
@@ -98,11 +106,11 @@ bool Game::startNewCampaign(const SaveData& save) {
         }
 
         ui.showMessage("建档失败，请检查存档目录后重试。");
-        bool retry;
-        if (!ui.readSaveRetry(retry)) {
+        const int retry = ui.saveRetryMenu();
+        if (retry == -1) {
             return false;
         }
-        if (!retry) {
+        if (retry == 0) {
             return true;
         }
     }
@@ -123,8 +131,11 @@ bool Game::runLoadGame() {
         return true;
     }
 
-    int slot;
-    while (ui.readSaveSlotChoice(slot)) {
+    while (true) {
+        const int slot = ui.readSaveSlot();
+        if (slot == -1) {
+            return false;
+        }
         if (slot == 0) {
             return true;
         }
@@ -136,7 +147,6 @@ bool Game::runLoadGame() {
 
         return runCampaign(slot, save.data);
     }
-    return false;
 }
 
 bool Game::runCampaign(int slot, const SaveData& save) {
@@ -144,7 +154,6 @@ bool Game::runCampaign(int slot, const SaveData& save) {
     ui.showCharacterSummary(save.name, save.profession);
 
     const Battle battle;
-    const int stageCount = static_cast<int>(stages.size());
     for (int stageNumber = save.nextStage; stageNumber <= stageCount; ++stageNumber) {
         const Stage& stage = stages[stageNumber - 1];
         Enemy enemy(stage.enemyName, stage.stats, stage.pattern);
@@ -185,18 +194,22 @@ bool Game::runCampaign(int slot, const SaveData& save) {
 }
 
 Game::StageResult Game::handleStageVictory(int slot, const SaveData& nextSave) const {
-    StageChoice choice;
-    while (ui.readStageChoice(choice)) {
-        if (choice == StageChoice::Back) {
+    while (true) {
+        const int choice = ui.stageMenu();
+        if (choice == -1) {
+            return StageResult::InputEnded;
+        }
+        if (choice == 0) {
             return StageResult::BackToMenu;
         }
-        if (choice == StageChoice::Continue) {
+        if (choice == 1) {
             return StageResult::Continue;
         }
 
+        // 选项 2 更新当前档，选项 3 另存到空槽。
         int targetSlot = slot;
         bool saved;
-        if (choice == StageChoice::SaveAs) {
+        if (choice == 3) {
             const CreateResult result = saves.createSlot(nextSave, targetSlot);
             if (result == CreateResult::Full) {
                 ui.showMessage("存档槽已满，可以更新当前存档或继续游戏。");
@@ -214,5 +227,4 @@ Game::StageResult Game::handleStageVictory(int slot, const SaveData& nextSave) c
         }
         ui.showMessage("保存失败，请检查存档目录后重试。");
     }
-    return StageResult::InputEnded;
 }

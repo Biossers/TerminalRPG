@@ -1,5 +1,7 @@
 #pragma once
 
+#include <string>
+
 class BattleLog;
 class Character;
 
@@ -7,19 +9,19 @@ class Skill {
 public:
     virtual ~Skill() = default;
 
-    const char* getName() const;
-    const char* getDescription() const;
+    const std::string& getName() const;
+    const std::string& getDescription() const;
     int getManaCost() const;
 
     // Battle 扣除法力并传入双方，具体技能决定对谁生效。
     virtual void apply(Character& user, Character& enemy, BattleLog& log) const = 0;
 
 protected:
-    Skill(const char* name, const char* description, int manaCost);
+    Skill(const std::string& name, const std::string& description, int manaCost);
 
 private:
-    const char* name;
-    const char* description;
+    std::string name;
+    std::string description;
     int manaCost;
 };
 

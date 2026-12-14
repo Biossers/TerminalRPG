@@ -1,6 +1,7 @@
 #include "../include/Game.hpp"
 
 int main() {
-    Game game{"data"};
+    Game game;
     game.run();
+    return 0;
 }

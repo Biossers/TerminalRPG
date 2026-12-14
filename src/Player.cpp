@@ -2,20 +2,12 @@
 
 #include "../include/Profession.hpp"
 
-#include <utility>
+Player::Player(const std::string& name, const ProfessionInfo& profession)
+    : Character(name, profession.stats),
+      professionName(profession.name) {}
 
-Player::Player(std::string name, const ProfessionPreview& profession,
-               std::unique_ptr<Skill> firstSkill, std::unique_ptr<Skill> secondSkill)
-    : Character(std::move(name), profession.stats),
-      professionName(profession.name),
-      skills{std::move(firstSkill), std::move(secondSkill)} {}
-
-const char* Player::getProfessionName() const {
+const std::string& Player::getProfessionName() const {
     return professionName;
-}
-
-const Skill& Player::getSkill(std::size_t index) const {
-    return *skills.at(index);
 }
 
 int Player::getPotionCount() const {

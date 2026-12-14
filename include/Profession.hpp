@@ -15,11 +15,9 @@ struct ProfessionPreview {
     const char* name;
     const char* style;
     Stats stats;
-    SkillKind firstSkill;
-    SkillKind secondSkill;
 };
 
-// 取职业的初始属性和两项技能，选职业和建角色时共用这份表。
+// 职业列表和角色构造函数共用初始属性。
 const ProfessionPreview& getProfessionPreview(ProfessionChoice profession);
 
 class Warrior final : public Player {
@@ -36,3 +34,6 @@ class Priest final : public Player {
 public:
     explicit Priest(std::string name);
 };
+
+// 职业预览、新建角色和读档共用相同的创建过程。
+std::unique_ptr<Player> createPlayer(ProfessionChoice profession, const std::string& name);

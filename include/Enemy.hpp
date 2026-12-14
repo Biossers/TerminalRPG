@@ -1,6 +1,6 @@
 #pragma once
 
-#include "Player.hpp"
+#include "Character.hpp"
 
 #include <array>
 

@@ -2,11 +2,9 @@
 
 #include "../include/Profession.hpp"
 
-#include <algorithm>
-#include <charconv>
+#include <filesystem>
 #include <fstream>
-#include <limits>
-#include <string_view>
+#include <sstream>
 #include <utility>
 
 #ifdef _WIN32
@@ -20,32 +18,8 @@ namespace {
 
 namespace fs = std::filesystem;
 
-int slotNumber(std::string fileName) {
-#ifdef _WIN32
-    // Windows 的文件名大小写通常是一样的，改过大小写的存档也能找到。
-    for (char& letter : fileName) {
-        if (letter >= 'A' && letter <= 'Z') {
-            letter = static_cast<char>(letter - 'A' + 'a');
-        }
-    }
-#endif
-    constexpr std::string_view prefix = "save_";
-    constexpr std::string_view suffix = ".txt";
-    if (fileName.size() <= prefix.size() + suffix.size()
-        || fileName.compare(0, prefix.size(), prefix) != 0
-        || fileName.compare(fileName.size() - suffix.size(), suffix.size(), suffix) != 0) {
-        return 0;
-    }
-
-    const char* first = fileName.data() + prefix.size();
-    const char* last = fileName.data() + fileName.size() - suffix.size();
-    int number = 0;
-    const auto parsed = std::from_chars(first, last, number);
-    // 只认正常编号，比如 save_4.txt。备份、临时文件和前面补 0 的名字都跳过。
-    if (parsed.ec != std::errc{} || parsed.ptr != last || *first == '0' || number < 1) {
-        return 0;
-    }
-    return number;
+fs::path slotPath(const std::string& directory, int slot) {
+    return fs::path(directory) / ("save_" + std::to_string(slot) + ".txt");
 }
 
 const char* professionId(ProfessionChoice profession) {
@@ -68,7 +42,7 @@ ProfessionChoice readProfession(const std::string& value) {
     return ProfessionChoice::Back;
 }
 
-bool readField(std::istream& input, std::string_view key, std::string& value) {
+bool readField(std::istream& input, const std::string& key, std::string& value) {
     std::string line;
     if (!std::getline(input, line)) {
         return false;
@@ -98,10 +72,13 @@ bool readSaveData(std::istream& input, SaveData& data) {
     }
 
     data.profession = readProfession(profession);
-    const char* end = nextStage.data() + nextStage.size();
-    const auto parsed = std::from_chars(nextStage.data(), end, data.nextStage);
-    return parsed.ec == std::errc{} && parsed.ptr == end
-        && input.peek() == std::char_traits<char>::eof();
+    // 关卡只允许十进制数字，拒绝空格、符号、溢出和多余字段。
+    if (nextStage.find_first_not_of("0123456789") != std::string::npos) {
+        return false;
+    }
+    std::istringstream number(nextStage);
+    std::string extra;
+    return (number >> data.nextStage) && !std::getline(input, extra);
 }
 
 bool validSave(const SaveData& data, int stageCount) {
@@ -135,13 +112,13 @@ fs::path makeTemporaryDirectory(const fs::path& savePath) {
     return {};
 }
 
-bool commitSave(const fs::path& temporary, const fs::path& destination, SaveWriteMode mode) {
+bool commitSave(const fs::path& temporary, const fs::path& destination, bool replace) {
 #ifdef _WIN32
-    const DWORD flags = mode == SaveWriteMode::Update ? MOVEFILE_REPLACE_EXISTING : 0;
+    const DWORD flags = replace ? MOVEFILE_REPLACE_EXISTING : 0;
     return MoveFileExW(temporary.c_str(), destination.c_str(), flags) != 0;
 #else
     std::error_code error;
-    if (mode == SaveWriteMode::Create) {
+    if (!replace) {
         // 建新档时，目标一旦被占用，这一步就会失败并保留原档。
         fs::create_hard_link(temporary, destination, error);
     } else {
@@ -153,15 +130,15 @@ bool commitSave(const fs::path& temporary, const fs::path& destination, SaveWrit
 
 } // namespace
 
-SaveManager::SaveManager(std::filesystem::path directory, int stageCount)
+SaveManager::SaveManager(std::string directory, int stageCount)
     : directory(std::move(directory)), stageCount(stageCount) {}
 
 SaveSlot SaveManager::readSlot(int slot) const {
-    if (slot < 1) {
+    if (slot < 1 || slot > saveSlotCount) {
         return {slot, SaveSlotStatus::Unreadable};
     }
 
-    const auto path = slotPath(slot);
+    const auto path = slotPath(directory, slot);
     std::error_code error;
     const auto status = fs::symlink_status(path, error);
     if (status.type() == fs::file_type::not_found) {
@@ -187,72 +164,40 @@ SaveSlot SaveManager::readSlot(int slot) const {
     return {slot, SaveSlotStatus::Ready, std::move(data)};
 }
 
-std::optional<std::vector<int>> SaveManager::findSlotNumbers() const {
-    std::vector<int> numbers;
-    std::error_code error;
-    fs::directory_iterator entry(directory, error);
-    if (error == std::errc::no_such_file_or_directory) {
-        return numbers;
-    }
-
-    const fs::directory_iterator end;
-    while (!error && entry != end) {
-        const int number = slotNumber(entry->path().filename().u8string());
-        if (number != 0) {
-            numbers.push_back(number);
-        }
-        entry.increment(error);
-    }
-    if (error) {
-        return std::nullopt;
-    }
-
-    std::sort(numbers.begin(), numbers.end());
-    return numbers;
-}
-
-std::optional<SaveSlots> SaveManager::readSlots() const {
-    const auto numbers = findSlotNumbers();
-    if (!numbers) {
-        return std::nullopt;
-    }
-
-    SaveSlots slots;
-    slots.reserve(numbers->size());
-    for (const int number : *numbers) {
-        slots.push_back(readSlot(number));
+SaveSlots SaveManager::readSlots() const {
+    SaveSlots slots{};
+    // 存档编号从 1 开始，数组下标从 0 开始。
+    for (int number = 1; number <= saveSlotCount; ++number) {
+        slots[number - 1] = readSlot(number);
     }
     return slots;
 }
 
-std::optional<int> SaveManager::createSlot(const SaveData& data) const {
-    const auto numbers = findSlotNumbers();
-    if (!numbers) {
-        return std::nullopt;
-    }
-
-    // 从 1 往后找第一个空号，坏档对应的编号也算占用。
-    int number = 1;
-    for (const int used : *numbers) {
-        if (used > number) {
-            break;
+CreateResult SaveManager::createSlot(const SaveData& data, int& slot) const {
+    bool unreadable = false;
+    for (int number = 1; number <= saveSlotCount; ++number) {
+        const SaveSlotStatus status = readSlot(number).status;
+        // 损坏或读不到的文件也要保留，不能当成空槽。
+        if (status == SaveSlotStatus::Unreadable) {
+            unreadable = true;
         }
-        if (used == number) {
-            if (number == std::numeric_limits<int>::max()) {
-                return std::nullopt;
+        if (status == SaveSlotStatus::Empty) {
+            if (!writeSlot(number, data, false)) {
+                return CreateResult::Failed;
             }
-            ++number;
+            slot = number;
+            return CreateResult::Saved;
         }
     }
-
-    if (!writeSlot(number, data, SaveWriteMode::Create)) {
-        return std::nullopt;
-    }
-    return number;
+    return unreadable ? CreateResult::Failed : CreateResult::Full;
 }
 
-bool SaveManager::writeSlot(int slot, const SaveData& data, SaveWriteMode mode) const {
-    if (slot < 1 || !validSave(data, stageCount)) {
+bool SaveManager::updateSlot(int slot, const SaveData& data) const {
+    return readSlot(slot).status == SaveSlotStatus::Ready && writeSlot(slot, data, true);
+}
+
+bool SaveManager::writeSlot(int slot, const SaveData& data, bool replace) const {
+    if (slot < 1 || slot > saveSlotCount || !validSave(data, stageCount)) {
         return false;
     }
 
@@ -262,7 +207,7 @@ bool SaveManager::writeSlot(int slot, const SaveData& data, SaveWriteMode mode) 
         return false;
     }
 
-    const auto destination = slotPath(slot);
+    const auto destination = slotPath(directory, slot);
     const auto temporaryDirectory = makeTemporaryDirectory(destination);
     if (temporaryDirectory.empty()) {
         return false;
@@ -271,12 +216,8 @@ bool SaveManager::writeSlot(int slot, const SaveData& data, SaveWriteMode mode) 
 
     // 文件写完并关好之后才换正式档，失败时旧档还在原处。
     const bool saved = writeSaveData(temporaryFile, data)
-        && commitSave(temporaryFile, destination, mode);
+        && commitSave(temporaryFile, destination, replace);
     fs::remove(temporaryFile, error);
     fs::remove(temporaryDirectory, error);
     return saved;
-}
-
-std::filesystem::path SaveManager::slotPath(int slot) const {
-    return directory / ("save_" + std::to_string(slot) + ".txt");
 }

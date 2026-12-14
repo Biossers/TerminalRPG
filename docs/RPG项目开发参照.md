@@ -10,7 +10,7 @@
 
 项目重点是封装、继承、多态、对象组合和模块协作。第一版不需要图形库、联网、自由移动地图、复杂剧情、转职或技能树。
 
-建议使用 C++17、VSCode + MinGW。终端显示采用文本和彩色血条；彩色与光标定位需要终端支持 ANSI 控制序列，普通文本模式应能够正常游玩。
+建议使用 C++17、VSCode + MinGW。终端只使用普通文本和字符血条。
 
 ## 2. 最终效果与游玩流程
 
@@ -36,7 +36,7 @@
 | 底部菜单 | 普通攻击、职业技能、防御、药水、查看状态 | 玩家行动前 |
 | 输入行 | 输入编号、无效输入提示 | 等待选择时 |
 
-血条可以使用字符块绘制；颜色应辅助表达，而不能成为区分信息的唯一方式。生命仍显示具体数值，例如“70 / 100”。
+血条用 # 和 - 绘制，同时显示具体数值，例如“70 / 100”。
 
 ### 2.3 示例交互
 
@@ -45,7 +45,7 @@
 - 敌人发动重击，护盾先吸收伤害，剩余部分扣除生命。
 - 日志显示伤害、吸收量和剩余生命，随后进入下一回合。
 
-可增加逐字显示、血条渐变和受击颜色提示，但这些只是展示效果，不应阻塞核心开发。第一版可以直接刷新结果。
+行动结束后直接刷新结果。
 
 ## 3. 功能范围与完成标准
 
@@ -108,22 +108,22 @@
 | Character | 生命、法力、护盾和灼烧等公共状态 | takeDamage、heal、spendMana、isAlive |
 | Player | 玩家职业、技能和药水 | getProfessionName、getSkill、usePotion、rest |
 | Enemy | 按关卡行动表规划意图 | planAction |
-| ProfessionPreview | 职业预览和初始配置 | name、style、stats、firstSkill、secondSkill |
-| Warrior / Mage / Priest | 三种可选玩家角色 | 继承 Player，使用职业配置装配技能 |
-| Skill | 技能统一接口 | getInfo、apply |
+| ProfessionPreview | 职业预览和初始配置 | name、style、stats |
+| Warrior / Mage / Priest | 三种可选玩家角色 | 继承 Player，在构造函数中创建两个具体技能 |
+| Skill | 技能统一接口 | getName、getDescription、getManaCost、apply |
 | Battle | 敌人意图、技能费用和行动结算 | run |
-| ConsoleUI | 输入、显示、颜色和日志呈现 | readBattleAction、showBattleState、showMessage |
+| ConsoleUI | 输入、文本显示和日志呈现 | readBattleAction、showBattleState、showMessage |
 | Game | 游戏入口和四关流程 | run、runNewGame、runLoadGame、runCampaign |
 | BattleLog | 用 vector 按产生顺序保存最近六条战斗记录 | add、entries |
 
 Player 与 Enemy 继承 Character。Warrior、Mage、Priest 继承 Player。Game 通过 unique_ptr<Player> 持有具体的玩家对象，每个 Player 组合两个由 unique_ptr<Skill> 持有的技能。Battle 按引用使用玩家和当前敌人。
 
-Battle 从 SkillInfo 中读取技能的费用及目标类型。通过 Skill::apply 执行效果，调用 Character 的方法修改状态，并将结果写入战斗日志。Character 用 `getHp() const` 等只读成员函数提供状态查询，公开声明放在 Player.hpp 中。
+Battle 调用 Skill::getManaCost() 读取法力消耗。具体技能在 Skill::apply 中决定对谁生效，调用 Character 的方法修改状态，并将结果写入战斗日志。Character 用 `getHp() const` 等只读成员函数提供状态查询，公开声明放在 Character.hpp 中。
 
 ## 7. 文件组织
 
-- include/ 放置 GameTypes.hpp、Player.hpp、Enemy.hpp、Profession.hpp、Skill.hpp、Battle.hpp、ConsoleUI.hpp 和 Game.hpp。
-- src/ 放置各类实现。Character 和 Player 同在 Player.cpp 中，三种职业构造函数在 Profession.cpp 中，具体技能在 Skill.cpp 中。
+- include/ 放置 GameTypes.hpp、Character.hpp、Player.hpp、Enemy.hpp、Profession.hpp、Skill.hpp、Battle.hpp、ConsoleUI.hpp、SaveManager.hpp 和 Game.hpp。
+- src/ 放置各类实现。Character 和 Player 分别在 Character.cpp 和 Player.cpp 中，三种职业构造函数在 Profession.cpp 中，具体技能在 Skill.cpp 中。
 - main.cpp 创建 Game 并调用 run()。用 README.md 的 g++ 命令全量编译，Play.cmd 启动 build/TerminalRPG.exe。
 - docs/ 记录设计、接口、进度、决策和任务交接。data/ 用于手动存档。
 
@@ -131,7 +131,7 @@ Battle 从 SkillInfo 中读取技能的费用及目标类型。通过 Skill::apply 执行效果，调用
 
 1. ConsoleUI 读取技能编号，返回选择结果。
 2. Battle 校验编号、角色存活和法力余额。
-3. Battle 根据技能目标类型选定对象，扣除一次费用。
+3. Battle 扣除一次费用，将施法者、敌人和战斗日志传给技能。
 4. Skill::apply 计算效果，通过 Character 公共函数修改状态。
 5. 效果说明加入 BattleLog。
 6. Battle 检查死亡；未结束时处理行动后的状态伤害。
@@ -211,7 +211,7 @@ Battle 从 SkillInfo 中读取技能的费用及目标类型。通过 Skill::apply 执行效果，调用
 - 药水数量不为负，满血不消耗药水。
 - 敌人实际行动与先前展示的意图一致。
 - 连续启动多场战斗时，日志、意图和临时状态正确重置。
-- 普通终端显示可读；窗口过小或颜色不可用时仍能理解关键信息。
+- 普通终端显示可读；窗口较小时仍能理解关键信息。
 - 合并后从全部源文件重新编译；不只依赖某个旧的可执行文件。
 - 若实现存档，验证保存、读取、文件不存在和内容损坏的情况。
 
@@ -229,10 +229,10 @@ Battle 从 SkillInfo 中读取技能的费用及目标类型。通过 Skill::apply 执行效果，调用
 | 对象组合 | 玩家拥有两个技能对象和药水数量 |
 | const 与引用 | 查询不修改对象，技能通过引用作用于目标 |
 | STL | 技能数组、字符串、战斗日志 vector 与结算时反转副本 |
-| 文件读写 | 用按需分配的存档槽演示退出重开后恢复角色和关卡 |
+| 文件读写 | 用十个固定的存档槽演示退出重开后恢复角色和关卡 |
 
-建议演示顺序：选择职业 → 展示敌人意图 → 使用专属技能 → 展示防御或灼烧 → 战斗结束 → 解释技能接口及扩展方法。新增技能时仍需登记到职业配置，不能宣称完全不修改任何现有代码。
+建议演示顺序：选择职业 → 展示敌人意图 → 使用专属技能 → 展示防御或灼烧 → 战斗结束 → 解释技能接口及扩展方法。新增技能时仍需在对应职业的构造函数中装配，不能宣称完全不修改任何现有代码。
 
 ## 13. 课程版范围
 
-当前项目从手动建档或读取存档进入战斗，共有三场普通战斗和一场 Boss 战。槽位随手动建档和另存按需增加。详细演示步骤见同目录 `design.md`。
+当前项目从手动建档或读取存档进入战斗，共有三场普通战斗和一场 Boss 战。存档槽位固定为 1 到 10 号，新建和另存使用最小空号。详细演示步骤见同目录 `design.md`。

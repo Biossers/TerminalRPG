@@ -8,13 +8,6 @@
 #include <sstream>
 #include <vector>
 
-#ifdef _WIN32
-#ifndef NOMINMAX
-#define NOMINMAX
-#endif
-#include <windows.h>
-#endif
-
 namespace {
 
 const char* describeIntent(EnemyIntent intent) {
@@ -28,13 +21,12 @@ const char* describeIntent(EnemyIntent intent) {
 }
 
 std::string statusText(const Character& character) {
-    const int rounds = character.getStatusRemainingRounds();
+    const int rounds = character.getBurnRounds();
     if (rounds == 0) {
         return "正常";
     }
 
-    return character.getStatus()
-        + "（剩余 " + std::to_string(rounds) + " 次）";
+    return "灼烧（剩余 " + std::to_string(rounds) + " 次）";
 }
 
 void printBattleEntries(const std::vector<std::string>& entries, const char* title) {
@@ -50,45 +42,27 @@ void printBattleEntries(const std::vector<std::string>& entries, const char* tit
 
 } // namespace
 
-ConsoleUI::ConsoleUI() {
-#ifdef _WIN32
-    const auto output = GetStdHandle(STD_OUTPUT_HANDLE);
-    // 输出被重定向或终端不支持颜色时，照常打印普通文本。
-    if (GetConsoleMode(output, &previousOutputMode)) {
-        colorEnabled = SetConsoleMode(output,
-            previousOutputMode | ENABLE_VIRTUAL_TERMINAL_PROCESSING) != 0;
-    }
-#endif
-}
-
-ConsoleUI::~ConsoleUI() {
-#ifdef _WIN32
-    if (colorEnabled) {
-        SetConsoleMode(GetStdHandle(STD_OUTPUT_HANDLE), previousOutputMode);
-    }
-#endif
-}
-
-std::optional<MainMenuChoice> ConsoleUI::readMainMenuChoice() const {
+bool ConsoleUI::readMainMenuChoice(MainMenuChoice& result) const {
     std::cout << "\n================ Terminal RPG ================\n"
               << "1. 新建存档\n"
               << "2. 读取存档\n"
               << "3. 操作说明\n"
               << "0. 退出\n";
-    const auto choice = readChoice("请选择操作 [0-3]：", 3);
-    if (!choice) {
-        return std::nullopt;
+    int choice;
+    if (!readChoice("请选择操作 [0-3]：", 3, choice)) {
+        return false;
     }
-    return static_cast<MainMenuChoice>(*choice);
+    result = static_cast<MainMenuChoice>(choice);
+    return true;
 }
 
 void ConsoleUI::showSaveSlots(const SaveSlots& slots) const {
     std::cout << "\n========== 存档槽位 ==========\n";
-    for (const auto& entry : slots) {
+    for (const SaveSlot& entry : slots) {
         std::cout << entry.number << ". ";
         switch (entry.status) {
             case SaveSlotStatus::Empty:
-                std::cout << "存档已移除";
+                std::cout << "空槽";
                 break;
             case SaveSlotStatus::Ready:
                 std::cout << entry.data.name << "（" << getProfessionPreview(entry.data.profession).name
@@ -105,14 +79,14 @@ void ConsoleUI::showSaveSlots(const SaveSlots& slots) const {
     }
 }
 
-std::optional<int> ConsoleUI::readSaveSlotChoice(int lastSlot) const {
-    return readChoice("请输入列表里的槽号，0 返回：", lastSlot);
+bool ConsoleUI::readSaveSlotChoice(int& slot) const {
+    return readChoice("请输入列表里的槽号，0 返回：", saveSlotCount, slot);
 }
 
-std::optional<ProfessionChoice> ConsoleUI::readProfessionChoice() const {
+bool ConsoleUI::readProfessionChoice(ProfessionChoice& result) const {
     std::cout << "\n========== 选择职业 ==========\n";
     for (int choice = 1; choice <= professionCount; ++choice) {
-        const auto& profession = getProfessionPreview(static_cast<ProfessionChoice>(choice));
+        const ProfessionPreview& profession = getProfessionPreview(static_cast<ProfessionChoice>(choice));
         std::cout << choice << ". " << profession.name
                   << "  生命 " << profession.stats.maxHp
                   << "  法力 " << profession.stats.maxMp
@@ -120,40 +94,40 @@ std::optional<ProfessionChoice> ConsoleUI::readProfessionChoice() const {
     }
     std::cout << "0. 返回主菜单\n";
 
-    const auto choice = readChoice("请选择职业 [0-3]：", professionCount);
-    if (!choice) {
-        return std::nullopt;
+    int choice;
+    if (!readChoice("请选择职业 [0-3]：", professionCount, choice)) {
+        return false;
     }
-    return static_cast<ProfessionChoice>(*choice);
+    result = static_cast<ProfessionChoice>(choice);
+    return true;
 }
 
-std::optional<bool> ConsoleUI::confirmProfession(ProfessionChoice profession) const {
-    const auto& preview = getProfessionPreview(profession);
-    std::cout << "\n========== " << preview.name << " ==========\n"
-              << "生命 " << preview.stats.maxHp << "  法力 " << preview.stats.maxMp
-              << "  攻击 " << preview.stats.attack << "  防御 " << preview.stats.defense << '\n';
-    const SkillKind skills[] = {preview.firstSkill, preview.secondSkill};
-    for (SkillKind kind : skills) {
-        const SkillInfo& skill = getSkillInfo(kind);
-        std::cout << skill.name << "（" << skill.manaCost << " 法力）  "
-                  << skill.description << '\n';
+bool ConsoleUI::confirmProfession(const Player& preview, bool& confirmed) const {
+    std::cout << "\n========== " << preview.getProfessionName() << " ==========\n"
+              << "生命 " << preview.getMaxHp() << "  法力 " << preview.getMaxMp()
+              << "  攻击 " << preview.getAttack() << "  防御 " << preview.getDefense() << '\n';
+    for (std::size_t slot = 0; slot < 2; ++slot) {
+        const Skill& skill = preview.getSkill(slot);
+        std::cout << skill.getName() << "（" << skill.getManaCost() << " 法力）  "
+                  << skill.getDescription() << '\n';
     }
     std::cout << "1. 确认选择\n"
               << "0. 返回职业列表\n";
 
-    const auto choice = readChoice("请选择操作 [0-1]：", 1);
-    if (!choice) {
-        return std::nullopt;
+    int choice;
+    if (!readChoice("请选择操作 [0-1]：", 1, choice)) {
+        return false;
     }
-    return *choice == 1;
+    confirmed = (choice == 1);
+    return true;
 }
 
-std::optional<std::string> ConsoleUI::readCharacterName() const {
+bool ConsoleUI::readCharacterName(std::string& result) const {
     std::string name;
     while (true) {
         std::cout << "请输入角色名：";
         if (!std::getline(std::cin, name)) {
-            return std::nullopt;
+            return false;
         }
 
         const auto first = name.find_first_not_of(" \t\r");
@@ -168,7 +142,8 @@ std::optional<std::string> ConsoleUI::readCharacterName() const {
             std::cout << "角色名包含控制字符，请重新输入。\n";
             continue;
         }
-        return trimmed;
+        result = trimmed;
+        return true;
     }
 }
 
@@ -225,52 +200,55 @@ void ConsoleUI::showCharacterDetails(const Player& player, const Enemy& enemy) c
     }
 }
 
-std::optional<BattleAction> ConsoleUI::readBattleAction(const Player& player) const {
-    const auto& first = player.getSkill(0).getInfo();
-    const auto& second = player.getSkill(1).getInfo();
+bool ConsoleUI::readBattleAction(const Player& player, BattleAction& result) const {
+    const Skill& first = player.getSkill(0);
+    const Skill& second = player.getSkill(1);
     std::cout << "\n1. 普通攻击\n"
-              << "2. " << first.name << "（" << first.manaCost << " 法力）\n"
-              << "3. " << second.name << "（" << second.manaCost << " 法力）\n"
+              << "2. " << first.getName() << "（" << first.getManaCost() << " 法力）\n"
+              << "3. " << second.getName() << "（" << second.getManaCost() << " 法力）\n"
               << "4. 防御  5. 喝药水  6. 查看状态\n"
               << "0. 撤退并返回主菜单\n";
-    const auto choice = readChoice("请选择行动 [0-6]：", 6);
-    if (!choice) {
-        return std::nullopt;
+    int choice;
+    if (!readChoice("请选择行动 [0-6]：", 6, choice)) {
+        return false;
     }
-    return static_cast<BattleAction>(*choice);
+    result = static_cast<BattleAction>(choice);
+    return true;
 }
 
-std::optional<StageChoice> ConsoleUI::readStageChoice() const {
+bool ConsoleUI::readStageChoice(StageChoice& result) const {
     std::cout << "1. 休整并进入下一关\n"
               << "2. 更新当前存档并返回主菜单\n"
               << "3. 另存到新槽并返回主菜单\n"
               << "0. 返回主菜单\n";
 
-    const auto choice = readChoice("请选择操作 [0-3]：", 3);
-    if (!choice) {
-        return std::nullopt;
+    int choice;
+    if (!readChoice("请选择操作 [0-3]：", 3, choice)) {
+        return false;
     }
-    return static_cast<StageChoice>(*choice);
+    result = static_cast<StageChoice>(choice);
+    return true;
 }
 
-std::optional<bool> ConsoleUI::readSaveRetry() const {
-    const auto choice = readChoice("1 重试，0 返回主菜单：", 1);
-    if (!choice) {
-        return std::nullopt;
+bool ConsoleUI::readSaveRetry(bool& retry) const {
+    int choice;
+    if (!readChoice("1 重试，0 返回主菜单：", 1, choice)) {
+        return false;
     }
-    return *choice == 1;
+    retry = (choice == 1);
+    return true;
 }
 
 void ConsoleUI::showMessage(const std::string& message) const {
     std::cout << '\n' << message << '\n';
 }
 
-std::optional<int> ConsoleUI::readChoice(const char* prompt, int maxChoice) const {
+bool ConsoleUI::readChoice(const char* prompt, int maxChoice, int& result) const {
     std::string line;
     while (true) {
         std::cout << prompt;
         if (!std::getline(std::cin, line)) {
-            return std::nullopt;
+            return false;
         }
 
         // 检查整行，避免把 2abc 或 1 2 当成有效选项。
@@ -278,7 +256,8 @@ std::optional<int> ConsoleUI::readChoice(const char* prompt, int maxChoice) cons
         int choice;
         char extra;
         if (input >> choice && !(input >> extra) && choice >= 0 && choice <= maxChoice) {
-            return choice;
+            result = choice;
+            return true;
         }
 
         std::cout << "无效选项，请重新输入。\n";
@@ -289,12 +268,6 @@ std::string ConsoleUI::healthBar(const Player& player) const {
     constexpr int width = 12;
     const int hp = player.getHp();
     const int maxHp = std::max(1, player.getMaxHp());
-    const int filled = static_cast<int>(static_cast<long long>(hp) * width / maxHp);
-    const std::string bar = '[' + std::string(filled, '#') + std::string(width - filled, '-') + ']';
-    if (!colorEnabled) {
-        return bar;
-    }
-
-    const char* color = filled <= width / 3 ? "\x1b[31m" : "\x1b[32m";
-    return color + bar + "\x1b[0m";
+    const int filled = hp * width / maxHp;
+    return '[' + std::string(filled, '#') + std::string(width - filled, '-') + ']';
 }

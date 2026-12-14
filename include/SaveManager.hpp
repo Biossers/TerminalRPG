@@ -1,9 +1,7 @@
 #pragma once
 
-#include <filesystem>
-#include <optional>
 #include <string>
-#include <vector>
+#include <array>
 
 enum class ProfessionChoice;
 
@@ -26,27 +24,25 @@ struct SaveSlot {
     SaveData data{};
 };
 
-using SaveSlots = std::vector<SaveSlot>;
+inline constexpr int saveSlotCount = 10;
+using SaveSlots = std::array<SaveSlot, saveSlotCount>;
 
-enum class SaveWriteMode {
-    Create,
-    Update
-};
+enum class CreateResult { Saved, Full, Failed };
 
 class SaveManager {
 public:
-    SaveManager(std::filesystem::path directory, int stageCount);
+    SaveManager(std::string directory, int stageCount);
 
-    // 槽号从 1 开始，扫描目录失败时 readSlots 返回空值。
     SaveSlot readSlot(int slot) const;
-    std::optional<SaveSlots> readSlots() const;
-    std::optional<int> createSlot(const SaveData& data) const;
-    bool writeSlot(int slot, const SaveData& data, SaveWriteMode mode) const;
+    SaveSlots readSlots() const;
+
+    // 新建只使用空槽，更新只写当前的有效存档。
+    CreateResult createSlot(const SaveData& data, int& slot) const;
+    bool updateSlot(int slot, const SaveData& data) const;
 
 private:
-    std::optional<std::vector<int>> findSlotNumbers() const;
-    std::filesystem::path slotPath(int slot) const;
+    bool writeSlot(int slot, const SaveData& data, bool replace) const;
 
-    std::filesystem::path directory;
+    std::string directory;
     int stageCount;
 };

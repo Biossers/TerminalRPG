@@ -1,48 +1,60 @@
 #pragma once
 
-#include <memory>
-
 class BattleLog;
 class Character;
 
-enum class TargetType {
-    Self,
-    Enemy
-};
+class Skill {
+public:
+    virtual ~Skill() = default;
 
-enum class SkillKind {
-    HeavyStrike,
-    IronWall,
-    Fireball,
-    ArcaneBlast,
-    Heal,
-    Smite
-};
+    const char* getName() const;
+    const char* getDescription() const;
+    int getManaCost() const;
 
-struct SkillInfo {
+    // Battle 扣除法力并传入双方，具体技能决定对谁生效。
+    virtual void apply(Character& user, Character& enemy, BattleLog& log) const = 0;
+
+protected:
+    Skill(const char* name, const char* description, int manaCost);
+
+private:
     const char* name;
     const char* description;
     int manaCost;
-    TargetType target;
 };
 
-class Skill {
+class HeavyStrike final : public Skill {
 public:
-    explicit Skill(SkillKind kind);
-    virtual ~Skill() = default;
-
-    const SkillInfo& getInfo() const;
-
-    // 法力由 Battle 统一扣除。
-    virtual void apply(Character& user, Character& target, BattleLog& log) const = 0;
-
-private:
-    SkillKind kind;
+    HeavyStrike();
+    void apply(Character& user, Character& enemy, BattleLog& log) const override;
 };
 
-const SkillInfo& getSkillInfo(SkillKind kind);
-std::unique_ptr<Skill> makeSkill(SkillKind kind);
+class IronWall final : public Skill {
+public:
+    IronWall();
+    void apply(Character& user, Character& enemy, BattleLog& log) const override;
+};
 
-int physicalDamage(int power, const Character& target);
-void dealDamage(const Character& user, Character& target, int damage,
-                const char* action, BattleLog& log);
+class Fireball final : public Skill {
+public:
+    Fireball();
+    void apply(Character& user, Character& enemy, BattleLog& log) const override;
+};
+
+class ArcaneBlast final : public Skill {
+public:
+    ArcaneBlast();
+    void apply(Character& user, Character& enemy, BattleLog& log) const override;
+};
+
+class Heal final : public Skill {
+public:
+    Heal();
+    void apply(Character& user, Character& enemy, BattleLog& log) const override;
+};
+
+class Smite final : public Skill {
+public:
+    Smite();
+    void apply(Character& user, Character& enemy, BattleLog& log) const override;
+};

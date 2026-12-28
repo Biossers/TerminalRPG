@@ -36,7 +36,8 @@ std::string SaveManager::fileName(int slot) const {
 
 bool SaveManager::isValid(const SaveData& data) const {
     const int job = static_cast<int>(data.profession);
-    return isValidCharacterName(data.name) && job >= 1 && job <= professionCount
+    return data.name.find_first_not_of(' ') != std::string::npos
+        && job >= 1 && job <= professionCount
         && data.nextStage >= 1 && data.nextStage <= stageCount;
 }
 

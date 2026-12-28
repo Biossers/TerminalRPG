@@ -126,8 +126,8 @@ void Character::recover() {
     burnDamage = 0;
 }
 
-void dealDamage(const Character& user, Character& target, int damage,
-                const std::string& action, BattleLog& log) {
+std::string dealDamage(const Character& user, Character& target, int damage,
+                       const std::string& action) {
     const int shieldBefore = target.getShield();
     const int damageTaken = target.takeDamage(damage);
     const int blocked = shieldBefore - target.getShield();
@@ -138,5 +138,5 @@ void dealDamage(const Character& user, Character& target, int damage,
     if (blocked > 0) {
         result += "£¨»¤¶ÜÎüÊÕ " + std::to_string(blocked) + "£©";
     }
-    log.add(result + "¡£");
+    return result + "¡£";
 }

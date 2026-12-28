@@ -32,15 +32,35 @@ try {
         Write-Output "Job $job passed"
     }
 
+    # 三次火球术击败守卫。结算倒序显示六条，下一关从空记录开始。
+    $lines = '22222100'.ToCharArray() | & $exe
+    $summary = [array]::IndexOf($lines, '结算记录（最新行动在前）')
+    if ($LASTEXITCODE -ne 0 -or $summary -lt 0 -or
+        $lines[$summary + 1] -notmatch '火球术.*损失 4 点生命' -or
+        $lines[$summary + 4] -notmatch '受到灼烧' -or
+        $lines[$summary + 5] -notmatch '火球术.*损失 22 点生命' -or
+        $lines[$summary + 6] -notmatch '因灼烧损失' -or
+        $lines[$summary + 7] -ne '') { throw 'Battle summary failed' }
+    $next = ($lines -join ' ') -split '第 2 关  余烬回廊'
+    if ($next.Count -ne 2 -or $next[1] -match '最近行动') { throw 'Battle log carried over' }
+    Write-Output 'Battle log checks passed'
+
     Set-Content data/save_4.txt -Encoding ASCII -Value @('Test Mage','2','4')
     Set-Content data/save_7.txt -Encoding ASCII -Value @('Extra','1','1','extra')
     $log = Invoke-Campaign '2700'
     if ($log -notmatch '这个槽位的存档无法读取') { throw 'Unexpected fourth line accepted' }
     Set-Content data/save_9.txt -Encoding ASCII -Value @('Mage','2','9')
     Set-Content data/save_8.txt -Encoding ASCII -Value @('Bad','2','11')
-    $log = Invoke-Campaign '24333332410'
+    # 第四关胜利后覆盖原档，再选 1 应直接进入第五关。
+    $log = Invoke-Campaign '2433333241100'
+    if ($log -notmatch '已保存到槽位 4.*1\. 休整并进入下一关.*第 5 关  王座密道') {
+        throw 'Continue after save failed'
+    }
     if ($log -notmatch '第 4 关  灰烬王座' -or (Get-Content data/save_4.txt)[2] -ne '5') { throw '4 -> 5 failed' }
-    $log = Invoke-Campaign '293353332910'
+    # 保存后按 0 回主菜单，再按 0 退出，不应自动进入第十关。
+    $log = Invoke-Campaign '2933533329100'
+    if ($log -notmatch '已保存到槽位 9.*1\. 休整并进入下一关.*1\. 开始新游戏' -or
+        $log -match '第 10 关  深渊熔炉') { throw 'Return after save failed' }
     if ((Get-Content data/save_9.txt)[2] -ne '10') { throw '9 -> 10 failed' }
     $log = Invoke-Campaign '28933335330'
     if ($log -notmatch '这个槽位的存档无法读取' -or $log -notmatch '第 10 关  深渊熔炉' -or $log -notmatch '通关！Mage' -or $log -match '第 11 关') { throw 'Load failed' }
@@ -72,6 +92,20 @@ try {
     if (((Get-Content data/save_1.txt) -join ',') -ne 'A,2,2' -or
         (Get-Content data/save_2.txt)[2] -ne '1') { throw 'Full slot overwrite failed' }
     Write-Output 'Save checks passed'
+    # 空行和纯空格应重输，合法名字中的所有普通空格都应原样保存。
+    $name = '  Dark  Knight  '
+    $keys = @('1', '1', '1', '', '   ', $name, '1', '1', '0', '0')
+    $log = ($keys | & $exe) -join ' '
+    if ($LASTEXITCODE -ne 0 -or [regex]::Matches($log, '角色名不能为空').Count -ne 2 -or
+        (Get-Content data/save_1.txt)[0] -cne $name) { throw 'Name input failed' }
+    $log = Invoke-Campaign '2100'
+    if (!$log.Contains("角色名：$name  职业：战士")) { throw 'Name round trip failed' }
+    foreach ($invalidName in @('', '   ')) {
+        Set-Content data/save_1.txt -Encoding ASCII -Value @($invalidName, '1', '1')
+        $log = Invoke-Campaign '2100'
+        if ($log -notmatch '这个槽位的存档无法读取') { throw 'Blank name accepted' }
+    }
+    Write-Output 'Name checks passed'
 } finally {
     [Console]::OutputEncoding = $previousEncoding
     Pop-Location

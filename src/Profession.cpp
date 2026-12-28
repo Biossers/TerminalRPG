@@ -71,8 +71,6 @@ std::unique_ptr<Player> createPlayer(ProfessionChoice profession, const std::str
             return std::make_unique<Mage>(name);
         case ProfessionChoice::Priest:
             return std::make_unique<Priest>(name);
-        case ProfessionChoice::Back:
-            break;
     }
     throw std::invalid_argument("Unknown profession");
 }

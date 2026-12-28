@@ -194,7 +194,7 @@ bool Game::runCampaign(SaveData save) {
     auto player = createPlayer(save.profession, save.name);
     ui.showCharacterSummary(save.name, save.profession);
 
-    const Battle battle;
+    Battle battle;
     while (save.nextStage <= stageCount) {
         const Stage& stage = stages[save.nextStage - 1];
         Enemy enemy(stage.enemyName, stage.stats, stage.pattern);
@@ -235,11 +235,10 @@ bool Game::runCampaign(SaveData save) {
                 break;
             }
 
-            const int slot = chooseAndSaveSlot(save);
-            if (slot != 0) {
-                return slot > 0;
+            // 保存成功或取消都留在关间菜单，只有输入结束才退出游戏。
+            if (chooseAndSaveSlot(save) == -1) {
+                return false;
             }
-            // 取消选槽后留在关间菜单，本局进度不变。
         }
     }
 

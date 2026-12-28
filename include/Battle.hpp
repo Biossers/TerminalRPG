@@ -1,13 +1,24 @@
 #pragma once
 
 #include <string>
+#include <vector>
 
-class BattleLog;
 class Character;
 class ConsoleUI;
 class Enemy;
 class Player;
 enum class EnemyIntent;
+
+enum class BattleAction {
+    InputEnded = -1,
+    Quit = 0,
+    Attack,
+    FirstSkill,
+    SecondSkill,
+    Defend,
+    Potion,
+    Inspect
+};
 
 enum class BattleResult {
     Victory,
@@ -18,15 +29,18 @@ enum class BattleResult {
 
 class Battle {
 public:
-    // 打完一场战斗，返回胜利、战败或撤退。输入结束时返回 InputEnded。
     BattleResult run(int stageNumber, const std::string& stageName, Player& player,
-                     Enemy& enemy, const ConsoleUI& ui) const;
+                     Enemy& enemy, const ConsoleUI& ui);  // 进行一场战斗并返回结果。
 
 private:
     enum class TurnResult { Acted, Retreated, InputEnded };
 
     TurnResult takePlayerAction(Player& player, Enemy& enemy,
-                                const ConsoleUI& ui, BattleLog& log) const;
-    void takeEnemyAction(EnemyIntent intent, Enemy& enemy,Player& player, BattleLog& log) const;
-    void finishTurn(Character& character, BattleLog& log) const;
+                                const ConsoleUI& ui);  // 处理玩家的选择，行动失败时允许重选。
+    void takeEnemyAction(EnemyIntent intent, Enemy& enemy, Player& player);  // 让敌人按本回合的意图行动。
+    void finishTurn(Character& character);  // 在行动结束后结算灼烧伤害。
+    void addMessage(const std::string& message);  // 按行添加战斗记录，只保留最近六条。
+
+    static constexpr int maxEntries = 6;
+    std::vector<std::string> messages;
 };

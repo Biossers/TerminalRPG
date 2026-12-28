@@ -1,7 +1,9 @@
 #include "../include/ConsoleUI.hpp"
 
+#include "../include/Battle.hpp"
 #include "../include/Enemy.hpp"
 #include "../include/Profession.hpp"
+#include "../include/SaveManager.hpp"
 
 #include <algorithm>
 #include <iostream>
@@ -80,19 +82,10 @@ std::string ConsoleUI::readCharacterName() const {
             return "";
         }
 
-        const auto first = name.find_first_not_of(" \t\r");
-        if (first == std::string::npos) {
-            std::cout << "角色名不能为空，请重新输入。\n";
-            continue;
+        if (name.find_first_not_of(' ') != std::string::npos) {
+            return name;
         }
-
-        const auto last = name.find_last_not_of(" \t\r");
-        const auto trimmed = name.substr(first, last - first + 1);
-        if (!isValidCharacterName(trimmed)) {
-            std::cout << "角色名包含控制字符，请重新输入。\n";
-            continue;
-        }
-        return trimmed;
+        std::cout << "角色名不能为空，请重新输入。\n";
     }
 }
 
@@ -107,12 +100,12 @@ void ConsoleUI::showInstructions() const {
               << "共十关，第四关挑战灰烬领主，第十关挑战熔心巨龙。\n"
               << "进入下一关前会回满生命和法力，并补足两瓶药水。\n"
               << "查看状态不消耗行动。战斗中输入 0 可撤退。\n"
-              << "新游戏先创建角色再选存档槽位，已有存档需确认覆盖。前九关获胜后选 2，再选择槽位保存下一关进度。\n";
+              << "新游戏先创建角色再选存档槽位，已有存档需确认覆盖。前九关获胜后选 2，再选择槽位保存下一关进度，保存后回到关间菜单。\n";
 }
 
 void ConsoleUI::showBattleState(int stageNumber, const std::string& stageName, unsigned int round,
                                 const Player& player, const Enemy& enemy, EnemyIntent intent,
-                                const BattleLog& log) const {
+                                const std::vector<std::string>& messages) const {
     std::cout << "\n========== 第 " << stageNumber << " 关  " << stageName
               << "  第 " << round << " 回合 ==========\n"
               << player.getName() << "（" << player.getProfessionName() << "）"
@@ -129,12 +122,12 @@ void ConsoleUI::showBattleState(int stageNumber, const std::string& stageName, u
               << "  护盾 " << enemy.getShield()
               << "  状态 " << statusText(enemy) << '\n'
               << "敌人意图：" << describeIntent(intent) << '\n';
-    printBattleEntries(log.entries(), "最近行动");
+    printBattleEntries(messages, "最近行动");
 }
 
-void ConsoleUI::showBattleSummary(const BattleLog& log) const {
+void ConsoleUI::showBattleSummary(const std::vector<std::string>& messages) const {
     // 结算先显示最新行动，反转副本可以保留日志原来的顺序。
-    std::vector<std::string> newestFirst = log.entries();
+    std::vector<std::string> newestFirst = messages;
     std::reverse(newestFirst.begin(), newestFirst.end());
     printBattleEntries(newestFirst, "结算记录（最新行动在前）");
 }
@@ -160,7 +153,7 @@ BattleAction ConsoleUI::battleMenu(const Player& player) const {
 
 int ConsoleUI::stageMenu() const {
     std::cout << "1. 休整并进入下一关\n"
-              << "2. 保存游戏（保存成功后返回主菜单）\n"
+              << "2. 保存游戏\n"
               << "0. 返回主菜单\n";
 
     return readChoice("请选择操作 [0-2]：", 2);

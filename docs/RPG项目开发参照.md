@@ -111,18 +111,17 @@
 | ProfessionInfo | Ö°ÒµÔ¤ÀÀºÍ³õÊ¼ÅäÖÃ | name¡¢style¡¢stats |
 | Warrior / Mage / Priest | ÈıÖÖ¿ÉÑ¡Íæ¼Ò½ÇÉ« | ¼Ì³Ğ Player£¬Ö±½Ó³ÖÓĞÁ½¸ö¼¼ÄÜ³ÉÔ±²¢ÖØĞ´ getSkill |
 | Skill | ¼¼ÄÜÍ³Ò»½Ó¿Ú | getName¡¢getDescription¡¢getManaCost¡¢apply |
-| Battle | µĞÈËÒâÍ¼¡¢¼¼ÄÜ·ÑÓÃºÍĞĞ¶¯½áËã | run |
+| Battle | µĞÈËÒâÍ¼¡¢¼¼ÄÜ·ÑÓÃ¡¢ĞĞ¶¯½áËãºÍ×î½üÁùÌõ¼ÇÂ¼ | run¡¢addMessage |
 | ConsoleUI | ÊäÈë¡¢ÎÄ±¾ÏÔÊ¾ºÍÈÕÖ¾³ÊÏÖ | battleMenu¡¢showBattleState¡¢showMessage |
 | Game | ÓÎÏ·Èë¿ÚºÍÊ®¹ØÁ÷³Ì | run¡¢runNewGame¡¢runLoadGame¡¢runCampaign |
-| BattleLog | ÓÃ vector °´²úÉúË³Ğò±£´æ×î½üÁùÌõÕ½¶·¼ÇÂ¼ | add¡¢entries |
 
 Player Óë Enemy ¼Ì³Ğ Character¡£Warrior¡¢Mage¡¢Priest ¼Ì³Ğ Player¡£Game Í¨¹ı unique_ptr<Player> ³ÖÓĞ¾ßÌåµÄÍæ¼Ò¶ÔÏó£¬¸÷Ö°ÒµÓÃ³ÉÔ±¶ÔÏó±£´æÁ½¸ö¹Ì¶¨¼¼ÄÜ¡£Player ÉùÃ÷´¿Ğéº¯Êı getSkill£¬¹©½çÃæºÍÕ½¶·°´±àºÅ¶ÁÈ¡¼¼ÄÜ¡£Battle °´ÒıÓÃÊ¹ÓÃÍæ¼ÒºÍµ±Ç°µĞÈË¡£
 
-Battle µ÷ÓÃ Skill::getManaCost() ¶ÁÈ¡·¨Á¦ÏûºÄ¡£¾ßÌå¼¼ÄÜÔÚ Skill::apply ÖĞ¾ö¶¨¶ÔË­ÉúĞ§£¬µ÷ÓÃ Character µÄ·½·¨ĞŞ¸Ä×´Ì¬£¬²¢½«½á¹ûĞ´ÈëÕ½¶·ÈÕÖ¾¡£Character ÓÃ `getHp() const` µÈÖ»¶Á³ÉÔ±º¯ÊıÌá¹©×´Ì¬²éÑ¯£¬¹«¿ªÉùÃ÷·ÅÔÚ Character.hpp ÖĞ¡£
+Battle µ÷ÓÃ Skill::getManaCost() ¶ÁÈ¡·¨Á¦ÏûºÄ¡£¾ßÌå¼¼ÄÜÔÚ Skill::apply ÖĞ¾ö¶¨¶ÔË­ÉúĞ§£¬µ÷ÓÃ Character µÄ·½·¨ĞŞ¸Ä×´Ì¬£¬²¢·µ»ØÎÄ×ÖËµÃ÷£¬ÓÉ Battle ¼ÓÈëÕ½¶·¼ÇÂ¼¡£Character ÓÃ `getHp() const` µÈÖ»¶Á³ÉÔ±º¯ÊıÌá¹©×´Ì¬²éÑ¯£¬¹«¿ªÉùÃ÷·ÅÔÚ Character.hpp ÖĞ¡£
 
 ## 7. ÎÄ¼ş×éÖ¯
 
-- include/ ·ÅÖÃ GameTypes.hpp¡¢Character.hpp¡¢Player.hpp¡¢Enemy.hpp¡¢Profession.hpp¡¢Skill.hpp¡¢Battle.hpp¡¢ConsoleUI.hpp¡¢SaveManager.hpp ºÍ Game.hpp¡£
+- include/ ·ÅÖÃ Character.hpp¡¢Player.hpp¡¢Enemy.hpp¡¢Profession.hpp¡¢Skill.hpp¡¢Battle.hpp¡¢ConsoleUI.hpp¡¢SaveManager.hpp ºÍ Game.hpp¡£
 - src/ ·ÅÖÃ¸÷ÀàÊµÏÖ¡£Character ºÍ Player ·Ö±ğÔÚ Character.cpp ºÍ Player.cpp ÖĞ£¬ÈıÖÖÖ°Òµ¹¹Ôìº¯ÊıÔÚ Profession.cpp ÖĞ£¬¾ßÌå¼¼ÄÜÔÚ Skill.cpp ÖĞ¡£
 - main.cpp ´´½¨ Game ²¢µ÷ÓÃ run()¡£ÓÃ README.md µÄ g++ ÃüÁîÈ«Á¿±àÒë£¬´ÓÏîÄ¿¸ùÄ¿Â¼Æô¶¯ build/TerminalRPG.exe¡£
 - docs/ ¼ÇÂ¼Éè¼Æ¡¢½Ó¿Ú¡¢½ø¶È¡¢¾ö²ßºÍÈÎÎñ½»½Ó¡£data/ ÓÃÓÚÊÖ¶¯´æµµ¡£
@@ -131,9 +130,9 @@ Battle µ÷ÓÃ Skill::getManaCost() ¶ÁÈ¡·¨Á¦ÏûºÄ¡£¾ßÌå¼¼ÄÜÔÚ Skill::apply ÖĞ¾ö¶¨¶ÔË
 
 1. ConsoleUI ¶ÁÈ¡¼¼ÄÜ±àºÅ£¬·µ»ØÑ¡Ôñ½á¹û¡£
 2. Battle Ğ£Ñé±àºÅ¡¢½ÇÉ«´æ»îºÍ·¨Á¦Óà¶î¡£
-3. Battle ¿Û³ıÒ»´Î·ÑÓÃ£¬½«Ê©·¨Õß¡¢µĞÈËºÍÕ½¶·ÈÕÖ¾´«¸ø¼¼ÄÜ¡£
+3. Battle ¿Û³ıÒ»´Î·ÑÓÃ£¬½«Ê©·¨ÕßºÍµĞÈË´«¸ø¼¼ÄÜ¡£
 4. Skill::apply ¼ÆËãĞ§¹û£¬Í¨¹ı Character ¹«¹²º¯ÊıĞŞ¸Ä×´Ì¬¡£
-5. Ğ§¹ûËµÃ÷¼ÓÈë BattleLog¡£
+5. Battle ½«¼¼ÄÜ·µ»ØµÄÎÄ×Ö°´ĞĞ¼ÓÈëÕ½¶·¼ÇÂ¼¡£
 6. Battle ¼ì²éËÀÍö£»Î´½áÊøÊ±´¦ÀíĞĞ¶¯ºóµÄ×´Ì¬ÉËº¦¡£
 7. ConsoleUI Ë¢ĞÂ»­Ãæ£»Î´½áÊøÊ±¼ÌĞøµĞÈËĞĞ¶¯¡£
 

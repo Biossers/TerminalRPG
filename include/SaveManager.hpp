@@ -23,19 +23,18 @@ struct SaveSlot {
 
 class SaveManager {
 public:
-    SaveManager(const std::string& directory, int stageCount);
+    SaveManager(const std::string& directory, int stageCount);  // 设置存档目录和关卡总数。
 
-    std::vector<SaveSlot> getSaveSlots() const;
-    bool load(int slot, SaveData& data) const;
+    std::vector<SaveSlot> getSaveSlots() const;  // 按槽号列出所有存档的状态和进度。
+    bool load(int slot, SaveData& data) const;  // 读取指定存档，失败时保留原数据。
 
-    // 只有玩家确认过覆盖时，才允许写入已有的可读存档。
-    bool save(int slot, const SaveData& data, bool overwriteConfirmed) const;
+    bool save(int slot, const SaveData& data, bool overwriteConfirmed) const;  // 保存到指定槽位，覆盖可读存档前需确认。
 
 private:
-    bool isEmpty(int slot) const;
-    std::string fileName(int slot) const;
-    bool isValid(const SaveData& data) const;
-    bool write(int slot, const SaveData& data) const;
+    bool isEmpty(int slot) const;  // 判断指定槽位是否为空。
+    std::string fileName(int slot) const;  // 根据槽号生成存档路径。
+    bool isValid(const SaveData& data) const;  // 检查角色名、职业和关卡是否有效。
+    bool write(int slot, const SaveData& data) const;  // 先写临时文件，成功后再替换正式存档。
 
     std::string directory;
     int stageCount;

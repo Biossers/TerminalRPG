@@ -84,10 +84,30 @@ void testSkills(const Player& player, const std::string& first, const std::strin
     assert(rejected);
 }
 
+void testSkillResults() {
+    Mage mage("法师");
+    Character target("守卫", {30, 0, 10, 2});
+    target.gainShield(5);
+    const Skill& fireball = mage.getSkill(0);
+    const std::string hit = fireball.apply(mage, target);
+    assert(target.getHp() == 13 && target.getBurnRounds() == 2);
+    assert(hit.find("护盾吸收 5") != std::string::npos);
+    assert(hit.find("\n守卫受到灼烧") != std::string::npos);
+    const std::string kill = fireball.apply(mage, target);
+    assert(!target.isAlive() && kill.find("灼烧") == std::string::npos);
+    assert(mage.getMp() == mage.getMaxMp());  // 法力由战斗扣除。
+
+    Priest priest("牧师");
+    priest.takeDamage(5);
+    assert(priest.getSkill(0).apply(priest, target) == "治疗术恢复了 5 点生命。");
+    assert(priest.getHp() == priest.getMaxHp());
+}
+
 int main() {
     testBaseStats();
     testDamageAndHealing();
     testBurnAndRest();
+    testSkillResults();
 
     Warrior warrior("甲");
     Mage mage("乙");

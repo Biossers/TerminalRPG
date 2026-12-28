@@ -5,18 +5,19 @@
 #include "../include/Player.hpp"
 #include "../include/Skill.hpp"
 
+#include <sstream>
 #include <string>
 
 BattleResult Battle::run(int stageNumber, const std::string& stageName,
                          Player& player, Enemy& enemy,
-                         const ConsoleUI& ui) const {
-    BattleLog log;
+                         const ConsoleUI& ui) {
+    messages.clear();
 
     for (unsigned int round = 1; player.isAlive() && enemy.isAlive(); ++round) {
         const EnemyIntent intent = enemy.planAction(round);
-        ui.showBattleState(stageNumber, stageName, round, player, enemy, intent, log);
+        ui.showBattleState(stageNumber, stageName, round, player, enemy, intent, messages);
 
-        const TurnResult result = takePlayerAction(player, enemy, ui, log);
+        const TurnResult result = takePlayerAction(player, enemy, ui);
         if (result == TurnResult::Retreated) {
             return BattleResult::Retreated;
         }
@@ -29,23 +30,23 @@ BattleResult Battle::run(int stageNumber, const std::string& stageName,
             break;
         }
 
-        finishTurn(player, log);
+        finishTurn(player);
         if (!player.isAlive()) {
             break;
         }
 
-        takeEnemyAction(intent, enemy, player, log);
+        takeEnemyAction(intent, enemy, player);
         if (player.isAlive()) {
-            finishTurn(enemy, log);
+            finishTurn(enemy);
         }
     }
 
-    ui.showBattleSummary(log);
+    ui.showBattleSummary(messages);
     return player.isAlive() ? BattleResult::Victory : BattleResult::Defeat;
 }
 
 Battle::TurnResult Battle::takePlayerAction(Player& player, Enemy& enemy,
-                                            const ConsoleUI& ui, BattleLog& log) const {
+                                            const ConsoleUI& ui) {
     // 查看状态或行动失败时允许重选，保留旧护盾和本轮敌人的意图。
     while (true) {
         const BattleAction action = ui.battleMenu(player);
@@ -65,7 +66,7 @@ Battle::TurnResult Battle::takePlayerAction(Player& player, Enemy& enemy,
             case BattleAction::Attack: {
                 player.clearShield();
                 const int damage = enemy.calculatePhysicalDamage(player.getAttack());
-                dealDamage(player, enemy, damage, "普通攻击", log);
+                addMessage(dealDamage(player, enemy, damage, "普通攻击"));
                 return TurnResult::Acted;
             }
 
@@ -79,14 +80,14 @@ Battle::TurnResult Battle::takePlayerAction(Player& player, Enemy& enemy,
                 }
 
                 player.clearShield();
-                skill.apply(player, enemy, log);
+                addMessage(skill.apply(player, enemy));
                 return TurnResult::Acted;
             }
 
             case BattleAction::Defend:
                 player.clearShield();
                 player.gainShield(18);
-                log.add("防御生效，获得 18 点护盾。");
+                addMessage("防御生效，获得 18 点护盾。");
                 return TurnResult::Acted;
 
             case BattleAction::Potion: {
@@ -99,43 +100,55 @@ Battle::TurnResult Battle::takePlayerAction(Player& player, Enemy& enemy,
                 }
 
                 player.clearShield();
-                log.add("使用一瓶药水，恢复 " + std::to_string(restored) + " 点生命。");
+                addMessage("使用一瓶药水，恢复 " + std::to_string(restored) + " 点生命。");
                 return TurnResult::Acted;
             }
         }
     }
 }
 
-void Battle::finishTurn(Character& character, BattleLog& log) const {
+void Battle::finishTurn(Character& character) {
     const int damage = character.tickBurn();
     if (damage > 0) {
-        log.add(character.getName()
+        addMessage(character.getName()
             + "因灼烧损失 " + std::to_string(damage) + " 点生命。");
     }
 }
 
 void Battle::takeEnemyAction(EnemyIntent intent, Enemy& enemy,
-                             Player& player, BattleLog& log) const {
+                             Player& player) {
     enemy.clearShield();
     const int power = enemy.getAttack();
 
     switch (intent) {
         case EnemyIntent::Strike:
-            dealDamage(enemy, player, player.calculatePhysicalDamage(power), "普通攻击", log);
+            addMessage(dealDamage(enemy, player, player.calculatePhysicalDamage(power), "普通攻击"));
             break;
         case EnemyIntent::Heavy:
-            dealDamage(enemy, player, player.calculatePhysicalDamage(power + 8), "重击", log);
+            addMessage(dealDamage(enemy, player, player.calculatePhysicalDamage(power + 8), "重击"));
             break;
         case EnemyIntent::Guard:
             enemy.gainShield(12);
-            log.add(enemy.getName() + "防御，获得 12 点护盾。");
+            addMessage(enemy.getName() + "防御，获得 12 点护盾。");
             break;
         case EnemyIntent::Flame:
-            dealDamage(enemy, player, power, "烈焰", log);
+            addMessage(dealDamage(enemy, player, power, "烈焰"));
             if (player.isAlive()) {
                 player.applyBurn(4);
-                log.add(player.getName() + "受到灼烧，持续两次结算。");
+                addMessage(player.getName() + "受到灼烧，持续两次结算。");
             }
             break;
+    }
+}
+
+void Battle::addMessage(const std::string& message) {
+    // 火球术会同时返回伤害和灼烧说明，每行算一条记录。
+    std::istringstream input(message);
+    std::string line;
+    while (std::getline(input, line)) {
+        messages.push_back(line);
+        if (messages.size() > maxEntries) {
+            messages.erase(messages.begin());
+        }
     }
 }

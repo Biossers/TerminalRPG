@@ -15,11 +15,9 @@ class Enemy : public Character {
 public:
     using Pattern = std::array<EnemyIntent, 4>;
 
-    // 用关卡给的属性和四步行动表创建敌人。
-    Enemy(const std::string& name, const Stats& stats, const Pattern& pattern);
+    Enemy(const std::string& name, const Stats& stats, const Pattern& pattern);  // 按关卡设置敌人的属性和行动顺序。
 
-    // 看这回合要用哪一招。回合从 1 开始，行动表会循环。
-    EnemyIntent planAction(unsigned int round) const;
+    EnemyIntent planAction(unsigned int round) const;  // 从第 1 回合开始循环查找敌人的行动。
 
 private:
     Pattern pattern;

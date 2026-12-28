@@ -34,24 +34,24 @@ public:
     void showCharacterSummary(const std::string& name, ProfessionChoice profession) const;
 
     BattleAction battleMenu(const Player& player) const;
-    void showBattleState(int stageNumber, const char* stageName, unsigned int round,
+    void showBattleState(int stageNumber, const std::string& stageName, unsigned int round,
                          const Player& player, const Enemy& enemy, EnemyIntent intent,
                          const BattleLog& log) const;
     void showBattleSummary(const BattleLog& log) const;
     void showCharacterDetails(const Character& character) const;
 
     int stageMenu() const;
-    void showSaveSlot(int slot, const SaveData& data) const;
-    void showSaveSlot(int slot, const char* message) const;
+    void showSaveSlots(const std::vector<SaveSlot>& slots) const;
     int readSaveSlot() const;
     int confirmOverwrite(int slot, const SaveData& data) const;
     int saveRetryMenu() const;
     void showMessage(const std::string& message) const;
 
 private:
-    int readChoice(const char* prompt, int maxChoice) const;
+    void showSaveSlot(int slot, const SaveData& data) const;
+    int readChoice(const std::string& prompt, int maxChoice) const;
     std::string healthBar(const Player& player) const;
     std::string statusText(const Character& character) const;
-    const char* describeIntent(EnemyIntent intent) const;
-    void printBattleEntries(const std::vector<std::string>& entries, const char* title) const;
+    std::string describeIntent(EnemyIntent intent) const;
+    void printBattleEntries(const std::vector<std::string>& entries, const std::string& title) const;
 };

@@ -22,8 +22,16 @@ void ConsoleUI::showSaveSlot(int slot, const SaveData& data) const {
               << "）  下次进入第 " << data.nextStage << " 关\n";
 }
 
-void ConsoleUI::showSaveSlot(int slot, const char* message) const {
-    std::cout << slot << ". " << message << '\n';
+void ConsoleUI::showSaveSlots(const std::vector<SaveSlot>& slots) const {
+    for (const SaveSlot& slot : slots) {
+        if (slot.state == SlotState::Valid) {
+            showSaveSlot(slot.number, slot.data);
+        } else if (slot.state == SlotState::Empty) {
+            std::cout << slot.number << ". 空槽\n";
+        } else {
+            std::cout << slot.number << ". 存档损坏或无法读取\n";
+        }
+    }
 }
 
 int ConsoleUI::readSaveSlot() const {
@@ -32,7 +40,7 @@ int ConsoleUI::readSaveSlot() const {
 
 int ConsoleUI::confirmOverwrite(int slot, const SaveData& data) const {
     showSaveSlot(slot, data);
-    return readChoice("创建角色后将覆盖此存档，原进度无法恢复。1 确认，0 重选槽位：", 1);
+    return readChoice("确认后将覆盖此存档，原进度无法恢复。1 确认，0 重选槽位：", 1);
 }
 
 int ConsoleUI::professionMenu() const {
@@ -96,12 +104,13 @@ void ConsoleUI::showInstructions() const {
     std::cout << "\n普通攻击、职业技能、防御和药水会消耗一次行动。\n"
               << "注意敌人意图，重击前可以防御。护盾在你下次行动时清除。\n"
               << "灼烧在受影响者行动结束后扣血，持续两次并绕过护盾。\n"
+              << "共十关，第四关挑战灰烬领主，第十关挑战熔心巨龙。\n"
               << "进入下一关前会回满生命和法力，并补足两瓶药水。\n"
               << "查看状态不消耗行动。战斗中输入 0 可撤退。\n"
-              << "新游戏先选存档槽位，已有存档需确认覆盖。打赢普通关后可手动保存到下一关。\n";
+              << "新游戏先创建角色再选存档槽位，已有存档需确认覆盖。前九关获胜后选 2，再选择槽位保存下一关进度。\n";
 }
 
-void ConsoleUI::showBattleState(int stageNumber, const char* stageName, unsigned int round,
+void ConsoleUI::showBattleState(int stageNumber, const std::string& stageName, unsigned int round,
                                 const Player& player, const Enemy& enemy, EnemyIntent intent,
                                 const BattleLog& log) const {
     std::cout << "\n========== 第 " << stageNumber << " 关  " << stageName
@@ -151,22 +160,21 @@ BattleAction ConsoleUI::battleMenu(const Player& player) const {
 
 int ConsoleUI::stageMenu() const {
     std::cout << "1. 休整并进入下一关\n"
-              << "2. 更新当前存档并返回主菜单\n"
-              << "3. 另存到新槽并返回主菜单\n"
+              << "2. 保存游戏（保存成功后返回主菜单）\n"
               << "0. 返回主菜单\n";
 
-    return readChoice("请选择操作 [0-3]：", 3);
+    return readChoice("请选择操作 [0-2]：", 2);
 }
 
 int ConsoleUI::saveRetryMenu() const {
-    return readChoice("1 重试，0 返回主菜单：", 1);
+    return readChoice("1 重试，0 取消保存：", 1);
 }
 
 void ConsoleUI::showMessage(const std::string& message) const {
     std::cout << '\n' << message << '\n';
 }
 
-int ConsoleUI::readChoice(const char* prompt, int maxChoice) const {
+int ConsoleUI::readChoice(const std::string& prompt, int maxChoice) const {
     std::string line;
     while (true) {
         std::cout << prompt;
@@ -205,7 +213,7 @@ std::string ConsoleUI::healthBar(const Player& player) const {
     return '[' + std::string(filled, '#') + std::string(width - filled, '-') + ']';
 }
 
-const char* ConsoleUI::describeIntent(EnemyIntent intent) const {
+std::string ConsoleUI::describeIntent(EnemyIntent intent) const {
     switch (intent) {
         case EnemyIntent::Strike: return "普通攻击";
         case EnemyIntent::Heavy: return "重击（高伤害）";
@@ -224,7 +232,7 @@ std::string ConsoleUI::statusText(const Character& character) const {
     return "灼烧（剩余 " + std::to_string(rounds) + " 次）";
 }
 
-void ConsoleUI::printBattleEntries(const std::vector<std::string>& entries, const char* title) const {
+void ConsoleUI::printBattleEntries(const std::vector<std::string>& entries, const std::string& title) const {
     if (entries.empty()) {
         return;
     }

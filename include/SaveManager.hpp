@@ -1,6 +1,7 @@
 #pragma once
 
 #include <string>
+#include <vector>
 
 enum class ProfessionChoice;
 
@@ -12,20 +13,26 @@ struct SaveData {
 
 inline constexpr int saveSlotCount = 10;
 
+enum class SlotState { Empty, Valid, Unreadable };
+
+struct SaveSlot {
+    int number;
+    SlotState state;
+    SaveData data;  // 只有可读槽位才有有效的角色和进度。
+};
+
 class SaveManager {
 public:
     SaveManager(const std::string& directory, int stageCount);
 
-    bool isEmpty(int slot) const;
+    std::vector<SaveSlot> getSaveSlots() const;
     bool load(int slot, SaveData& data) const;
 
-    bool createAt(int slot, const SaveData& data) const;
-
-    // 另存成功返回槽号，0 表示已满，-1 表示检查或写入失败。
-    int create(const SaveData& data) const;
-    bool update(int slot, const SaveData& data) const;
+    // 只有玩家确认过覆盖时，才允许写入已有的可读存档。
+    bool save(int slot, const SaveData& data, bool overwriteConfirmed) const;
 
 private:
+    bool isEmpty(int slot) const;
     std::string fileName(int slot) const;
     bool isValid(const SaveData& data) const;
     bool write(int slot, const SaveData& data) const;

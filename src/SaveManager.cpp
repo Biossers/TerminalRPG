@@ -25,37 +25,6 @@ bool readNumber(const std::string& text, int& number) {
     return !input.fail();
 }
 
-bool readOldData(const std::string lines[], SaveData& data) {
-    if (lines[0] != "version=1" || lines[1].find("name=") != 0
-        || lines[3].find("nextStage=") != 0) {
-        return false;
-    }
-    data.name = lines[1].substr(5);
-    if (lines[2] == "profession=warrior") {
-        data.profession = ProfessionChoice::Warrior;
-    } else if (lines[2] == "profession=mage") {
-        data.profession = ProfessionChoice::Mage;
-    } else if (lines[2] == "profession=priest") {
-        data.profession = ProfessionChoice::Priest;
-    } else {
-        return false;
-    }
-    return readNumber(lines[3].substr(10), data.nextStage);
-}
-
-bool readData(const std::string lines[], int count, SaveData& data) {
-    if (count == 4) {
-        return readOldData(lines, data);
-    }
-    int job;
-    if (count != 3 || !readNumber(lines[1], job) || !readNumber(lines[2], data.nextStage)) {
-        return false;
-    }
-    data.name = lines[0];
-    data.profession = static_cast<ProfessionChoice>(job);
-    return true;
-}
-
 } // namespace
 
 SaveManager::SaveManager(const std::string& directory, int stageCount)
@@ -69,6 +38,20 @@ bool SaveManager::isValid(const SaveData& data) const {
     const int job = static_cast<int>(data.profession);
     return isValidCharacterName(data.name) && job >= 1 && job <= professionCount
         && data.nextStage >= 1 && data.nextStage <= stageCount;
+}
+
+std::vector<SaveSlot> SaveManager::getSaveSlots() const {
+    std::vector<SaveSlot> slots;
+    for (int number = 1; number <= saveSlotCount; ++number) {
+        SaveSlot slot{number, SlotState::Unreadable, {}};
+        if (load(number, slot.data)) {
+            slot.state = SlotState::Valid;
+        } else if (isEmpty(number)) {
+            slot.state = SlotState::Empty;
+        }
+        slots.push_back(slot);
+    }
+    return slots;
 }
 
 bool SaveManager::isEmpty(int slot) const {
@@ -89,50 +72,39 @@ bool SaveManager::load(int slot, SaveData& data) const {
         return false;
     }
 
-    // 按行读取，保留名字中的空格。第四行只用于兼容旧档。
-    std::string lines[4];
-    std::string line;
-    int count = 0;
-    while (std::getline(file, line)) {
-        if (count == 4) {
+    // 固定三行，按行读取可以保留角色名中的空格。
+    std::string lines[3];
+    for (auto& line : lines) {
+        if (!std::getline(file, line)) {
             return false;
         }
         if (!line.empty() && line.back() == '\r') {
             line.pop_back();
         }
-        lines[count++] = line;
     }
 
-    // 全部检查通过后再改调用者的数据。
-    SaveData saved;
-    if (file.bad() || !readData(lines, count, saved) || !isValid(saved)) {
+    std::string extra;
+    int job;
+    int nextStage;
+    if (std::getline(file, extra) || file.bad()
+        || !readNumber(lines[1], job) || !readNumber(lines[2], nextStage)) {
+        return false;
+    }
+
+    const SaveData saved{lines[0], static_cast<ProfessionChoice>(job), nextStage};
+    if (!isValid(saved)) {
         return false;
     }
     data = saved;
     return true;
 }
 
-bool SaveManager::createAt(int slot, const SaveData& data) const {
-    // 选槽后还要创建角色，写入前再次确认空槽没有被占用。
-    return isEmpty(slot) && write(slot, data);
-}
-
-int SaveManager::create(const SaveData& data) const {
-    // 只查文件是否存在，坏档和打不开的文件也占用槽位。
-    bool checkFailed = false;
-    for (int slot = 1; slot <= saveSlotCount; ++slot) {
-        const auto type = fileType(fileName(slot));
-        if (type == fs::file_type::not_found) {
-            return write(slot, data) ? slot : -1;
-        }
-        if (type != fs::file_type::regular) {
-            checkFailed = true;
-        }
+bool SaveManager::save(int slot, const SaveData& data, bool overwriteConfirmed) const {
+    // 重试时也要检查槽位，避免原本的空槽已被占用。
+    if (!overwriteConfirmed) {
+        return isEmpty(slot) && write(slot, data);
     }
-    return checkFailed ? -1 : 0;
-}
 
-bool SaveManager::update(int slot, const SaveData& data) const {
     SaveData current;
     return load(slot, current) && write(slot, data);
 }

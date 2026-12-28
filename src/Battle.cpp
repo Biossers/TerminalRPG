@@ -7,7 +7,7 @@
 
 #include <string>
 
-BattleResult Battle::run(int stageNumber, const char* stageName,
+BattleResult Battle::run(int stageNumber, const std::string& stageName,
                          Player& player, Enemy& enemy,
                          const ConsoleUI& ui) const {
     BattleLog log;

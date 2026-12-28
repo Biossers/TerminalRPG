@@ -5,14 +5,15 @@
 #include "../include/Profession.hpp"
 
 #include <iterator>
+#include <string>
 
 namespace {
 
 using Intent = EnemyIntent;
 
 struct Stage {
-    const char* name;
-    const char* enemyName;
+    std::string name;
+    std::string enemyName;
     Stats stats;
     Enemy::Pattern pattern;
 };
@@ -25,7 +26,20 @@ const Stage stages[] = {
     {"铁脊大厅", "铁脊兽", {96, 0, 17, 6},
         {Intent::Strike, Intent::Heavy, Intent::Guard, Intent::Strike}},
     {"灰烬王座", "灰烬领主", {135, 0, 19, 6},
-        {Intent::Strike, Intent::Flame, Intent::Heavy, Intent::Guard}}
+        {Intent::Strike, Intent::Flame, Intent::Heavy, Intent::Guard}},
+    // 保留前四关的位置，让旧存档仍然面对原来的敌人。
+    {"王座密道", "伏击者", {112, 0, 20, 4},
+        {Intent::Heavy, Intent::Heavy, Intent::Strike, Intent::Guard}},
+    {"熔岩栈桥", "熔岩祭司", {124, 0, 19, 4},
+        {Intent::Flame, Intent::Guard, Intent::Flame, Intent::Strike}},
+    {"黑铁堡垒", "重甲卫士", {126, 0, 20, 8},
+        {Intent::Guard, Intent::Heavy, Intent::Strike, Intent::Strike}},
+    {"焚风峡谷", "焚风猎手", {130, 0, 20, 5},
+        {Intent::Strike, Intent::Flame, Intent::Heavy, Intent::Strike}},
+    {"封印之门", "守门巨像", {150, 0, 21, 6},
+        {Intent::Heavy, Intent::Guard, Intent::Strike, Intent::Heavy}},
+    {"深渊熔炉", "熔心巨龙", {158, 0, 19, 5},
+        {Intent::Flame, Intent::Heavy, Intent::Guard, Intent::Strike}}
 };
 
 const int stageCount = static_cast<int>(std::size(stages));
@@ -59,42 +73,7 @@ void Game::run() {
     }
 }
 
-int Game::chooseNewGameSlot(bool& overwrite) const {
-    ui.showMessage("========== 选择新游戏存档槽位 ==========");
-    showSaveSlots();
-    while (true) {
-        const int slot = ui.readSaveSlot();
-        if (slot <= 0) {
-            return slot;
-        }
-        if (saves.isEmpty(slot)) {
-            overwrite = false;
-            return slot;
-        }
-
-        SaveData current;
-        if (!saves.load(slot, current)) {
-            ui.showMessage("存档损坏或无法读取，请选择其他槽位。");
-            continue;
-        }
-        const int choice = ui.confirmOverwrite(slot, current);
-        if (choice == -1) {
-            return -1;
-        }
-        if (choice == 1) {
-            overwrite = true;
-            return slot;
-        }
-    }
-}
-
 bool Game::runNewGame() {
-    bool overwrite = false;
-    const int slot = chooseNewGameSlot(overwrite);
-    if (slot <= 0) {
-        return slot == 0;
-    }
-
     while (true) {
         const int choice = ui.professionMenu();
         if (choice == -1) {
@@ -124,45 +103,71 @@ bool Game::runNewGame() {
         }
 
         const SaveData save{name, profession, 1};
-        return startNewCampaign(slot, overwrite, save);
+        const int slot = chooseAndSaveSlot(save);
+        if (slot <= 0) {
+            return slot == 0;
+        }
+        return runCampaign(save);
     }
 }
 
-bool Game::startNewCampaign(int slot, bool overwrite, const SaveData& save) {
+int Game::chooseAndSaveSlot(const SaveData& save) {
+    ui.showMessage("========== 选择存档槽位 ==========");
+    const auto slots = saves.getSaveSlots();
+    ui.showSaveSlots(slots);
     while (true) {
-        const bool saved = overwrite ? saves.update(slot, save) : saves.createAt(slot, save);
-        if (saved) {
-            ui.showMessage("已新建存档 " + std::to_string(slot) + "。");
-            return runCampaign(slot, save);
+        const int slot = ui.readSaveSlot();
+        if (slot <= 0) {
+            return slot;
         }
-        ui.showMessage("建档失败，请检查存档目录后重试。");
-        const int retry = ui.saveRetryMenu();
-        if (retry == -1) {
-            return false;
-        }
-        if (retry == 0) {
-            return true;
-        }
-    }
-}
 
-bool Game::showSaveSlots() const {
-    bool hasSave = false;
-    for (int slot = 1; slot <= saveSlotCount; ++slot) {
-        SaveData data;
-        if (saves.load(slot, data)) {
-            ui.showSaveSlot(slot, data);
-            hasSave = true;
-        } else {
-            ui.showSaveSlot(slot, saves.isEmpty(slot) ? "空槽" : "存档损坏或无法读取");
+        // 槽号从 1 开始，列表下标从 0 开始。
+        const SaveSlot& selected = slots[slot - 1];
+        if (selected.state == SlotState::Unreadable) {
+            ui.showMessage("存档损坏或无法读取，请选择其他槽位。");
+            continue;
+        }
+        bool overwriteConfirmed = false;
+        if (selected.state == SlotState::Valid) {
+            const int choice = ui.confirmOverwrite(slot, selected.data);
+            if (choice == -1) {
+                return -1;
+            }
+            if (choice == 0) {
+                continue;
+            }
+            overwriteConfirmed = true;
+        }
+
+        // 重试沿用原操作，避免空槽被占用后未经确认就覆盖。
+        while (true) {
+            const bool saved = saves.save(slot, save, overwriteConfirmed);
+            if (saved) {
+                ui.showMessage("已保存到槽位 " + std::to_string(slot) + "，下次从第 " + std::to_string(save.nextStage) + " 关开始。");
+                return slot;
+            }
+            ui.showMessage("保存失败，请检查存档目录后重试。");
+            const int retry = ui.saveRetryMenu();
+            if (retry <= 0) {
+                return retry;
+            }
         }
     }
-    return hasSave;
 }
 
 bool Game::runLoadGame() {
     ui.showMessage("========== 存档槽位 ==========");
-    if (!showSaveSlots()) {
+    const auto slots = saves.getSaveSlots();
+    ui.showSaveSlots(slots);
+
+    bool hasSave = false;
+    for (const SaveSlot& slot : slots) {
+        if (slot.state == SlotState::Valid) {
+            hasSave = true;
+            break;
+        }
+    }
+    if (!hasSave) {
         ui.showMessage("没有可以读取的存档，请先开始新游戏。");
         return true;
     }
@@ -181,19 +186,19 @@ bool Game::runLoadGame() {
             continue;
         }
 
-        return runCampaign(slot, save);
+        return runCampaign(save);
     }
 }
 
-bool Game::runCampaign(int slot, const SaveData& save) {
+bool Game::runCampaign(SaveData save) {
     auto player = createPlayer(save.profession, save.name);
     ui.showCharacterSummary(save.name, save.profession);
 
     const Battle battle;
-    for (int stageNumber = save.nextStage; stageNumber <= stageCount; ++stageNumber) {
-        const Stage& stage = stages[stageNumber - 1];
+    while (save.nextStage <= stageCount) {
+        const Stage& stage = stages[save.nextStage - 1];
         Enemy enemy(stage.enemyName, stage.stats, stage.pattern);
-        const BattleResult result = battle.run(stageNumber, stage.name, *player, enemy, ui);
+        const BattleResult result = battle.run(save.nextStage, stage.name, *player, enemy, ui);
         if (result == BattleResult::InputEnded) {
             return false;
         }
@@ -207,60 +212,36 @@ bool Game::runCampaign(int slot, const SaveData& save) {
             return true;
         }
 
-        if (stageNumber == stageCount) {
-            ui.showMessage(std::string("通关！") + player->getName()
-                + "击败了灰烬领主，完成全部四关。");
+        if (save.nextStage == stageCount) {
+            ui.showMessage("通关！" + player->getName()
+                + "击败了" + stage.enemyName + "，完成全部 "
+                + std::to_string(stageCount) + " 关。");
             return true;
         }
 
-        ui.showMessage(std::string("战斗胜利，已通过") + stage.name + "。");
-        const SaveData nextSave{save.name, save.profession, stageNumber + 1};
-        const StageResult next = handleStageVictory(slot, nextSave);
-        if (next == StageResult::InputEnded) {
-            return false;
-        }
-        if (next == StageResult::BackToMenu) {
-            return true;
-        }
+        ui.showMessage("战斗胜利，已通过" + stage.name + "。");
+        // 只推进本局进度，玩家选择保存时才写入文件。
+        ++save.nextStage;
+        while (true) {
+            const int choice = ui.stageMenu();
+            if (choice == -1) {
+                return false;
+            }
+            if (choice == 0) {
+                return true;
+            }
+            if (choice == 1) {
+                player->rest();
+                break;
+            }
 
-        player->rest();
+            const int slot = chooseAndSaveSlot(save);
+            if (slot != 0) {
+                return slot > 0;
+            }
+            // 取消选槽后留在关间菜单，本局进度不变。
+        }
     }
 
     return true;
-}
-
-Game::StageResult Game::handleStageVictory(int slot, const SaveData& nextSave) const {
-    while (true) {
-        const int choice = ui.stageMenu();
-        if (choice == -1) {
-            return StageResult::InputEnded;
-        }
-        if (choice == 0) {
-            return StageResult::BackToMenu;
-        }
-        if (choice == 1) {
-            return StageResult::Continue;
-        }
-
-        // 选项 2 更新当前档，选项 3 另存到空槽。
-        int targetSlot = slot;
-        bool saved;
-        if (choice == 3) {
-            targetSlot = saves.create(nextSave);
-            if (targetSlot == 0) {
-                ui.showMessage("存档槽已满，可以更新当前存档或继续游戏。");
-                continue;
-            }
-            saved = targetSlot > 0;
-        } else {
-            saved = saves.update(slot, nextSave);
-        }
-
-        if (saved) {
-            ui.showMessage("已保存到槽位 " + std::to_string(targetSlot) + "，下次从第 "
-                + std::to_string(nextSave.nextStage) + " 关开始。");
-            return StageResult::BackToMenu;
-        }
-        ui.showMessage("保存失败，请检查存档目录后重试。");
-    }
 }

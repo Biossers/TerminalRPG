@@ -5,10 +5,9 @@
 | 接口 | 调用约定 |
 | --- | --- |
 | Game::Game() | 无参构造，使用当前工作目录下的 `data` 和关卡总数初始化存档管理器。 |
-| Game::run() | 控制主菜单、角色创建、存读档、关卡和结算。 |
+| Game::run() | 控制主菜单、存读档、关卡和结算。新游戏先创建角色，再选槽并保存，写入成功才进入战斗。 |
 | ConsoleUI::mainMenu() | 返回 1 开始新游戏、2 读取存档、3 说明或 0 退出。 |
-| ConsoleUI::showSaveSlot(int, const SaveData&) | 显示一个槽位的编号、角色名、职业和下一关。 |
-| ConsoleUI::showSaveSlot(int, const char*) | 显示槽号和空槽或读档失败的提示。 |
+| ConsoleUI::showSaveSlots(const std::vector<SaveSlot>& slots) | 按顺序显示全部槽位，标明空槽、不可读档或角色、职业和进度。 |
 | ConsoleUI::readSaveSlot() | 返回 1 到 10 号槽位或 0 返回。Game 再检查所选文件。 |
 | ConsoleUI::confirmOverwrite(int slot, const SaveData& data) | 显示原进度，1 确认覆盖，0 重选槽位。 |
 | ConsoleUI::professionMenu() | 返回职业编号或 0 返回。Game 确认编号有效后转换为 ProfessionChoice。 |
@@ -16,8 +15,8 @@
 | ConsoleUI::readCharacterName() | 返回去除首尾空白的非空名字。输入结束时返回空字符串。 |
 | ConsoleUI::battleMenu(const Player&) | 返回 BattleAction。0 对应 Quit，输入结束对应 InputEnded。 |
 | ConsoleUI::showCharacterDetails(const Character&) | 显示一个角色的名字、攻击、防御和状态，玩家和敌人共用。 |
-| ConsoleUI::stageMenu() | 返回 1 继续、2 更新当前档、3 另存到新槽或 0 返回。 |
-| ConsoleUI::saveRetryMenu() | 建档失败后返回 1 重试或 0 返回。 |
+| ConsoleUI::stageMenu() | 返回 1 继续、2 保存游戏或 0 返回。 |
+| ConsoleUI::saveRetryMenu() | 保存失败后返回 1 重试或 0 返回。 |
 
 数字菜单直接返回选项，输入结束时返回 -1。手动输入负数、越界数字或同一行的多余字符都会提示重新输入。
 
@@ -26,13 +25,11 @@
 | 接口 | 调用约定 |
 | --- | --- |
 | SaveManager(directory, stageCount) | 传入字符串形式的存档目录和关卡总数，由文件模块校验关卡范围。 |
-| SaveManager::isEmpty(int slot) | 只有槽号有效且确认文件不存在时才返回 true。 |
+| SaveManager::getSaveSlots() | 按编号返回十个 SaveSlot，每项包含 number、state 和 data。仅 SlotState::Valid 时使用 data，Empty 表示空槽，Unreadable 表示损坏或无法读取。 |
 | SaveManager::load(int slot, SaveData& data) | 读取并校验存档。成功时填入 data，失败时返回 false 并保留 data 的原值。 |
-| SaveManager::createAt(int slot, const SaveData& data) | 仅指定槽位为空且写入成功时返回 true。 |
-| SaveManager::create(const SaveData& data) | 关间另存。成功返回最小空槽号，已满返回 0，无法确定有空槽或写入失败返回 -1。 |
-| SaveManager::update(int slot, const SaveData& data) | 原存档可读且新数据写入成功时返回 true。 |
+| SaveManager::save(int slot, const SaveData& data, bool overwriteConfirmed) | 未确认覆盖时仅写空槽，确认后仅覆盖可读档。成功返回 true。 |
 
-槽号范围为 1 到 10。损坏或无法读取的文件仍占用对应槽位。`SaveData` 包含名字、职业和下一关编号。每个新文件按顺序写入三行，分别为角色名、职业编号和下一关编号。职业编号为 1 战士、2 法师、3 牧师。四行旧档按 version=1 解析，更新时改用三行格式。
+槽号范围为 1 到 10。损坏或无法读取的文件仍占用对应槽位。`SaveData` 包含名字、职业和下一关编号。每个新文件按顺序写入三行，分别为角色名、职业编号和下一关编号。职业编号为 1 战士、2 法师、3 牧师。多行或缺行均视为无效存档。
 
 ## 角色与技能
 
@@ -60,6 +57,6 @@
 
 ## 战斗
 
-Battle::run(int, const char*, Player&, Enemy&, const ConsoleUI&) 接收关卡编号、关卡名称、玩家和敌人，以引用使用对象。返回胜利、战败或撤退。输入结束时返回 BattleResult::InputEnded。
+Battle::run(int, const std::string&, Player&, Enemy&, const ConsoleUI&) 接收关卡编号、关卡名称、玩家和敌人，以引用使用对象。返回胜利、战败或撤退。输入结束时返回 BattleResult::InputEnded。
 
 BattleLog::add(const std::string&) 保留最近六条记录。BattleLog::entries() 返回按产生顺序排列的只读 vector 引用。ConsoleUI::showBattleState 按原顺序显示日志，ConsoleUI::showBattleSummary 复制并反转记录，把最新行动显示在前。

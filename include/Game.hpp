@@ -11,14 +11,11 @@ public:
 
 private:
     bool runNewGame();
-    bool showSaveSlots() const;
-    int chooseNewGameSlot(bool& overwrite) const;
-    bool startNewCampaign(int slot, bool overwrite, const SaveData& save);
+    // 保存成功返回槽号，取消返回 0，输入结束返回 -1。
+    int chooseAndSaveSlot(const SaveData& save);
     bool runLoadGame();
 
-    bool runCampaign(int slot, const SaveData& save);
-    enum class StageResult { Continue, BackToMenu, InputEnded };
-    StageResult handleStageVictory(int slot, const SaveData& nextSave) const;
+    bool runCampaign(SaveData save);
 
     ConsoleUI ui;
     SaveManager saves;

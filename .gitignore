@@ -5,3 +5,4 @@
 /data/save_*.txt
 /data/save_*.txt.tmp-*/
 /data/save_*.txt.tmp
+/data/backup-v1/

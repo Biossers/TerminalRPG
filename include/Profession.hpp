@@ -25,7 +25,7 @@ const ProfessionInfo& getProfessionInfo(ProfessionChoice profession);  // 查找职
 class Warrior : public Player {
 public:
     Warrior(const std::string& name);  // 创建战士。
-    const Skill& getSkill(std::size_t index) const override;  // 按编号返回重击或铁壁。
+    const Skill& getSkill(int index) const override;  // 按编号返回重击或铁壁。
 
 private:
     HeavyStrike heavyStrike;
@@ -35,7 +35,7 @@ private:
 class Mage : public Player {
 public:
     Mage(const std::string& name);  // 创建法师。
-    const Skill& getSkill(std::size_t index) const override;  // 按编号返回火球术或奥术冲击。
+    const Skill& getSkill(int index) const override;  // 按编号返回火球术或奥术冲击。
 
 private:
     Fireball fireball;
@@ -45,7 +45,7 @@ private:
 class Priest : public Player {
 public:
     Priest(const std::string& name);  // 创建牧师。
-    const Skill& getSkill(std::size_t index) const override;  // 按编号返回治疗术或惩戒。
+    const Skill& getSkill(int index) const override;  // 按编号返回治疗术或惩戒。
 
 private:
     Heal healSkill;

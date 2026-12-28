@@ -63,7 +63,7 @@ int ConsoleUI::confirmProfession(const Player& preview) const {
     std::cout << "\n========== " << preview.getProfessionName() << " ==========\n"
               << "生命 " << preview.getMaxHp() << "  法力 " << preview.getMaxMp()
               << "  攻击 " << preview.getAttack() << "  防御 " << preview.getDefense() << '\n';
-    for (std::size_t slot = 0; slot < 2; ++slot) {
+    for (int slot = 0; slot < 2; ++slot) {
         const Skill& skill = preview.getSkill(slot);
         std::cout << skill.getName() << "（" << skill.getManaCost() << " 法力）  "
                   << skill.getDescription() << '\n';

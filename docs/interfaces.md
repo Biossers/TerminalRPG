@@ -49,7 +49,7 @@
 | getProfessionInfo(ProfessionChoice) | 返回职业配置表中对应的 const ProfessionInfo&，包括职业名、初始属性和玩法特点。非法编号抛出 std::out_of_range。 |
 | Player 构造函数 | 受保护的构造函数，以常量引用接收名字和 ProfessionInfo，由具体职业调用。 |
 | Player::getProfessionName() | 返回玩家持有的职业名，只读引用在玩家存活期间有效。 |
-| Player::getSkill(std::size_t) | 纯虚函数。各职业按 0、1 返回第一、第二个技能成员的 const Skill&，引用在角色存活期间有效。其他下标抛出 std::out_of_range。 |
+| Player::getSkill(int) | 纯虚函数。各职业按 0、1 返回第一、第二个技能成员的 const Skill&，引用在角色存活期间有效。其他下标抛出 std::out_of_range。 |
 | Player::usePotion()、rest() | 尝试喝药并返回恢复量；关间休整回满状态和药水。 |
 | Skill::getName()、getDescription()、getManaCost() | 名称和描述以 const std::string& 返回，引用在技能对象存活期间有效。法力消耗按 int 返回。 |
 | std::string Skill::apply(Character&, Character&) | Battle 扣费后按顺序传入施法者和敌人。apply() 对施法者施加护盾或治疗，对敌人造成伤害，并返回效果说明，多条记录用换行符分隔。 |

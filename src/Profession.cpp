@@ -27,7 +27,7 @@ const ProfessionInfo& getProfessionInfo(ProfessionChoice profession) {
 Warrior::Warrior(const std::string& name)
     : Player(name, getProfessionInfo(ProfessionChoice::Warrior)) {}
 
-const Skill& Warrior::getSkill(std::size_t index) const {
+const Skill& Warrior::getSkill(int index) const {
     if (index == 0) {
         return heavyStrike;
     }
@@ -40,7 +40,7 @@ const Skill& Warrior::getSkill(std::size_t index) const {
 Mage::Mage(const std::string& name)
     : Player(name, getProfessionInfo(ProfessionChoice::Mage)) {}
 
-const Skill& Mage::getSkill(std::size_t index) const {
+const Skill& Mage::getSkill(int index) const {
     if (index == 0) {
         return fireball;
     }
@@ -53,7 +53,7 @@ const Skill& Mage::getSkill(std::size_t index) const {
 Priest::Priest(const std::string& name)
     : Player(name, getProfessionInfo(ProfessionChoice::Priest)) {}
 
-const Skill& Priest::getSkill(std::size_t index) const {
+const Skill& Priest::getSkill(int index) const {
     if (index == 0) {
         return healSkill;
     }

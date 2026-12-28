@@ -11,7 +11,7 @@ struct ProfessionInfo;
 class Player : public Character {
 public:
     const std::string& getProfessionName() const;  // 返回玩家的职业名。
-    virtual const Skill& getSkill(std::size_t index) const = 0;  // 按 0 或 1 返回对应技能的引用，避免复制。
+    virtual const Skill& getSkill(int index) const = 0;  // 按 0 或 1 返回对应技能的引用，避免复制。
     int getPotionCount() const;  // 返回剩余药水数量。
     int usePotion();  // 尝试喝药，返回实际恢复的生命值。
 

@@ -10,38 +10,29 @@
 
 int ConsoleUI::mainMenu() const {
     std::cout << "\n================ Terminal RPG ================\n"
-              << "1. 新建存档\n"
+              << "1. 开始新游戏\n"
               << "2. 读取存档\n"
               << "3. 操作说明\n"
               << "0. 退出\n";
     return readChoice("请选择操作 [0-3]：", 3);
 }
 
-void ConsoleUI::showSaveSlots(const SaveSlots& slots) const {
-    std::cout << "\n========== 存档槽位 ==========\n";
-    for (const SaveSlot& entry : slots) {
-        std::cout << entry.number << ". ";
-        switch (entry.status) {
-            case SaveSlotStatus::Empty:
-                std::cout << "空槽";
-                break;
-            case SaveSlotStatus::Ready:
-                std::cout << entry.data.name << "（" << getProfessionInfo(entry.data.profession).name
-                          << "）  下次进入第 " << entry.data.nextStage << " 关";
-                break;
-            case SaveSlotStatus::Damaged:
-                std::cout << "存档损坏或版本不支持";
-                break;
-            case SaveSlotStatus::Unreadable:
-                std::cout << "无法读取";
-                break;
-        }
-        std::cout << '\n';
-    }
+void ConsoleUI::showSaveSlot(int slot, const SaveData& data) const {
+    std::cout << slot << ". " << data.name << "（" << getProfessionInfo(data.profession).name
+              << "）  下次进入第 " << data.nextStage << " 关\n";
+}
+
+void ConsoleUI::showSaveSlot(int slot, const char* message) const {
+    std::cout << slot << ". " << message << '\n';
 }
 
 int ConsoleUI::readSaveSlot() const {
     return readChoice("请输入列表里的槽号，0 返回：", saveSlotCount);
+}
+
+int ConsoleUI::confirmOverwrite(int slot, const SaveData& data) const {
+    showSaveSlot(slot, data);
+    return readChoice("创建角色后将覆盖此存档，原进度无法恢复。1 确认，0 重选槽位：", 1);
 }
 
 int ConsoleUI::professionMenu() const {
@@ -107,7 +98,7 @@ void ConsoleUI::showInstructions() const {
               << "灼烧在受影响者行动结束后扣血，持续两次并绕过护盾。\n"
               << "进入下一关前会回满生命和法力，并补足两瓶药水。\n"
               << "查看状态不消耗行动。战斗中输入 0 可撤退。\n"
-              << "先成功新建或读取一个存档，再进入战斗。打赢普通关后可手动保存到下一关。\n";
+              << "新游戏先选存档槽位，已有存档需确认覆盖。打赢普通关后可手动保存到下一关。\n";
 }
 
 void ConsoleUI::showBattleState(int stageNumber, const char* stageName, unsigned int round,

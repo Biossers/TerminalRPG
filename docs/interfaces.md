@@ -6,9 +6,11 @@
 | --- | --- |
 | Game::Game() | 无参构造，使用当前工作目录下的 `data` 和关卡总数初始化存档管理器。 |
 | Game::run() | 控制主菜单、角色创建、存读档、关卡和结算。 |
-| ConsoleUI::mainMenu() | 返回 1 新建存档、2 读取存档、3 说明或 0 退出。 |
-| ConsoleUI::showSaveSlots(const SaveSlots&) | 显示所有槽位的角色、下一关或文件状态。 |
+| ConsoleUI::mainMenu() | 返回 1 开始新游戏、2 读取存档、3 说明或 0 退出。 |
+| ConsoleUI::showSaveSlot(int, const SaveData&) | 显示一个槽位的编号、角色名、职业和下一关。 |
+| ConsoleUI::showSaveSlot(int, const char*) | 显示槽号和空槽或读档失败的提示。 |
 | ConsoleUI::readSaveSlot() | 返回 1 到 10 号槽位或 0 返回。Game 再检查所选文件。 |
+| ConsoleUI::confirmOverwrite(int slot, const SaveData& data) | 显示原进度，1 确认覆盖，0 重选槽位。 |
 | ConsoleUI::professionMenu() | 返回职业编号或 0 返回。Game 确认编号有效后转换为 ProfessionChoice。 |
 | ConsoleUI::confirmProfession(const Player&) | 显示职业属性和两项技能，返回 1 确认或 0 重新选择。 |
 | ConsoleUI::readCharacterName() | 返回去除首尾空白的非空名字。输入结束时返回空字符串。 |
@@ -24,10 +26,11 @@
 | 接口 | 调用约定 |
 | --- | --- |
 | SaveManager(directory, stageCount) | 传入字符串形式的存档目录和关卡总数，由文件模块校验关卡范围。 |
-| SaveManager::readSlot(int) | 查看指定槽位。返回空槽、可读、损坏或无法读取，只有可读时才使用其中的数据。 |
-| SaveManager::readSlots() | 按编号返回固定长度数组，包含全部十个槽位的状态。 |
-| SaveManager::createSlot(const SaveData&, int& slot) | 从 1 到 10 找最小空号。Saved 表示成功并写入槽号，Full 表示槽位已满，Failed 表示读写失败。 |
-| SaveManager::updateSlot(int, const SaveData&) | 只更新可读的当前存档，成功返回 true。 |
+| SaveManager::isEmpty(int slot) | 只有槽号有效且确认文件不存在时才返回 true。 |
+| SaveManager::load(int slot, SaveData& data) | 读取并校验存档。成功时填入 data，失败时返回 false 并保留 data 的原值。 |
+| SaveManager::createAt(int slot, const SaveData& data) | 仅指定槽位为空且写入成功时返回 true。 |
+| SaveManager::create(const SaveData& data) | 关间另存。成功返回最小空槽号，已满返回 0，无法确定有空槽或写入失败返回 -1。 |
+| SaveManager::update(int slot, const SaveData& data) | 原存档可读且新数据写入成功时返回 true。 |
 
 槽号范围为 1 到 10。损坏或无法读取的文件仍占用对应槽位。`SaveData` 包含名字、职业和下一关编号。每个新文件按顺序写入三行，分别为角色名、职业编号和下一关编号。职业编号为 1 战士、2 法师、3 牧师。四行旧档按 version=1 解析，更新时改用三行格式。
 

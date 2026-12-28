@@ -8,81 +8,14 @@
 
 namespace fs = std::filesystem;
 
-SaveManager::SaveManager(const std::string& directory, int stageCount)
-    : directory(directory), stageCount(stageCount) {}
+namespace {
 
-std::string SaveManager::fileName(int slot) const {
-    return directory + "/save_" + std::to_string(slot) + ".txt";
-}
-
-bool SaveManager::isValid(const SaveData& data) const {
-    const int job = static_cast<int>(data.profession);
-    return isValidCharacterName(data.name) && job >= 1 && job <= professionCount
-        && data.nextStage >= 1 && data.nextStage <= stageCount;
-}
-
-SaveSlot SaveManager::readSlot(int slot) const {
-    if (slot < 1 || slot > saveSlotCount) {
-        return {slot, SaveSlotStatus::Unreadable};
-    }
-
-    // 只有文件不存在时才算空槽，打不开的文件不能被新档覆盖。
-    const std::string path = fileName(slot);
+fs::file_type fileType(const std::string& path) {
     std::error_code error;
-    const auto status = fs::symlink_status(path, error);
-    if (status.type() == fs::file_type::not_found) {
-        return {slot, SaveSlotStatus::Empty};
-    }
-    if (error || !fs::is_regular_file(status)) {
-        return {slot, SaveSlotStatus::Unreadable};
-    }
-
-    std::ifstream file(path, std::ios::binary);
-    if (!file) {
-        return {slot, SaveSlotStatus::Unreadable};
-    }
-    SaveData data;
-    const bool success = readData(file, data);
-    if (file.bad()) {
-        return {slot, SaveSlotStatus::Unreadable};
-    }
-    if (!success || !isValid(data)) {
-        return {slot, SaveSlotStatus::Damaged};
-    }
-    return {slot, SaveSlotStatus::Ready, data};
+    return fs::symlink_status(path, error).type();
 }
 
-bool SaveManager::readData(std::istream& file, SaveData& data) const {
-    // 按行读取，保留名字中的空格。第四行只用于兼容旧档。
-    std::string lines[4];
-    std::string line;
-    int count = 0;
-    while (std::getline(file, line)) {
-        if (count == 4) {
-            return false;
-        }
-        if (!line.empty() && line.back() == '\r') {
-            line.pop_back();
-        }
-        lines[count++] = line;
-    }
-
-    if (count == 4) {
-        return readOldData(lines, data);
-    }
-    if (count != 3) {
-        return false;
-    }
-    data.name = lines[0];
-    int job;
-    if (!readNumber(lines[1], job) || !readNumber(lines[2], data.nextStage)) {
-        return false;
-    }
-    data.profession = static_cast<ProfessionChoice>(job);
-    return true;
-}
-
-bool SaveManager::readNumber(const std::string& text, int& number) const {
+bool readNumber(const std::string& text, int& number) {
     // 排除空行、负数和数字后的多余字符，字符串流负责检查整数溢出。
     if (text.empty() || text.find_first_not_of("0123456789") != std::string::npos) {
         return false;
@@ -92,7 +25,7 @@ bool SaveManager::readNumber(const std::string& text, int& number) const {
     return !input.fail();
 }
 
-bool SaveManager::readOldData(const std::string lines[], SaveData& data) const {
+bool readOldData(const std::string lines[], SaveData& data) {
     if (lines[0] != "version=1" || lines[1].find("name=") != 0
         || lines[3].find("nextStage=") != 0) {
         return false;
@@ -110,37 +43,101 @@ bool SaveManager::readOldData(const std::string lines[], SaveData& data) const {
     return readNumber(lines[3].substr(10), data.nextStage);
 }
 
-SaveSlots SaveManager::readSlots() const {
-    SaveSlots slots{};
-    for (int i = 0; i < saveSlotCount; ++i) {
-        slots[i] = readSlot(i + 1);
+bool readData(const std::string lines[], int count, SaveData& data) {
+    if (count == 4) {
+        return readOldData(lines, data);
     }
-    return slots;
+    int job;
+    if (count != 3 || !readNumber(lines[1], job) || !readNumber(lines[2], data.nextStage)) {
+        return false;
+    }
+    data.name = lines[0];
+    data.profession = static_cast<ProfessionChoice>(job);
+    return true;
 }
 
-CreateResult SaveManager::createSlot(const SaveData& data, int& slot) const {
-    bool unreadable = false;
-    for (int i = 1; i <= saveSlotCount; ++i) {
-        const SaveSlotStatus status = readSlot(i).status;
-        if (status == SaveSlotStatus::Unreadable) {
-            unreadable = true;
+} // namespace
+
+SaveManager::SaveManager(const std::string& directory, int stageCount)
+    : directory(directory), stageCount(stageCount) {}
+
+std::string SaveManager::fileName(int slot) const {
+    return directory + "/save_" + std::to_string(slot) + ".txt";
+}
+
+bool SaveManager::isValid(const SaveData& data) const {
+    const int job = static_cast<int>(data.profession);
+    return isValidCharacterName(data.name) && job >= 1 && job <= professionCount
+        && data.nextStage >= 1 && data.nextStage <= stageCount;
+}
+
+bool SaveManager::isEmpty(int slot) const {
+    return slot >= 1 && slot <= saveSlotCount
+        && fileType(fileName(slot)) == fs::file_type::not_found;
+}
+
+bool SaveManager::load(int slot, SaveData& data) const {
+    if (slot < 1 || slot > saveSlotCount) {
+        return false;
+    }
+    const std::string path = fileName(slot);
+    if (fileType(path) != fs::file_type::regular) {
+        return false;
+    }
+    std::ifstream file(path, std::ios::binary);
+    if (!file) {
+        return false;
+    }
+
+    // 按行读取，保留名字中的空格。第四行只用于兼容旧档。
+    std::string lines[4];
+    std::string line;
+    int count = 0;
+    while (std::getline(file, line)) {
+        if (count == 4) {
+            return false;
         }
-        if (status == SaveSlotStatus::Empty) {
-            if (!writeSlot(i, data)) {
-                return CreateResult::Failed;
-            }
-            slot = i;
-            return CreateResult::Saved;
+        if (!line.empty() && line.back() == '\r') {
+            line.pop_back();
+        }
+        lines[count++] = line;
+    }
+
+    // 全部检查通过后再改调用者的数据。
+    SaveData saved;
+    if (file.bad() || !readData(lines, count, saved) || !isValid(saved)) {
+        return false;
+    }
+    data = saved;
+    return true;
+}
+
+bool SaveManager::createAt(int slot, const SaveData& data) const {
+    // 选槽后还要创建角色，写入前再次确认空槽没有被占用。
+    return isEmpty(slot) && write(slot, data);
+}
+
+int SaveManager::create(const SaveData& data) const {
+    // 只查文件是否存在，坏档和打不开的文件也占用槽位。
+    bool checkFailed = false;
+    for (int slot = 1; slot <= saveSlotCount; ++slot) {
+        const auto type = fileType(fileName(slot));
+        if (type == fs::file_type::not_found) {
+            return write(slot, data) ? slot : -1;
+        }
+        if (type != fs::file_type::regular) {
+            checkFailed = true;
         }
     }
-    return unreadable ? CreateResult::Failed : CreateResult::Full;
+    return checkFailed ? -1 : 0;
 }
 
-bool SaveManager::updateSlot(int slot, const SaveData& data) const {
-    return readSlot(slot).status == SaveSlotStatus::Ready && writeSlot(slot, data);
+bool SaveManager::update(int slot, const SaveData& data) const {
+    SaveData current;
+    return load(slot, current) && write(slot, data);
 }
 
-bool SaveManager::writeSlot(int slot, const SaveData& data) const {
+bool SaveManager::write(int slot, const SaveData& data) const {
     if (!isValid(data)) {
         return false;
     }
@@ -153,7 +150,7 @@ bool SaveManager::writeSlot(int slot, const SaveData& data) const {
     // 先写完三行，再替换正式文件。已有临时文件时保留它并报告失败。
     const std::string path = fileName(slot);
     const std::string temp = path + ".tmp";
-    if (fs::symlink_status(temp, error).type() != fs::file_type::not_found) {
+    if (fileType(temp) != fs::file_type::not_found) {
         return false;
     }
     std::ofstream file(temp);

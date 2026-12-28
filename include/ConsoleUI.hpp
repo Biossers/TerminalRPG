@@ -41,8 +41,10 @@ public:
     void showCharacterDetails(const Character& character) const;
 
     int stageMenu() const;
-    void showSaveSlots(const SaveSlots& slots) const;
+    void showSaveSlot(int slot, const SaveData& data) const;
+    void showSaveSlot(int slot, const char* message) const;
     int readSaveSlot() const;
+    int confirmOverwrite(int slot, const SaveData& data) const;
     int saveRetryMenu() const;
     void showMessage(const std::string& message) const;
 

@@ -52,13 +52,49 @@ void Game::run() {
                 ui.showInstructions();
                 break;
             case 0:
+                return;
             case -1:
                 return;
         }
     }
 }
 
+int Game::chooseNewGameSlot(bool& overwrite) const {
+    ui.showMessage("========== 选择新游戏存档槽位 ==========");
+    showSaveSlots();
+    while (true) {
+        const int slot = ui.readSaveSlot();
+        if (slot <= 0) {
+            return slot;
+        }
+        if (saves.isEmpty(slot)) {
+            overwrite = false;
+            return slot;
+        }
+
+        SaveData current;
+        if (!saves.load(slot, current)) {
+            ui.showMessage("存档损坏或无法读取，请选择其他槽位。");
+            continue;
+        }
+        const int choice = ui.confirmOverwrite(slot, current);
+        if (choice == -1) {
+            return -1;
+        }
+        if (choice == 1) {
+            overwrite = true;
+            return slot;
+        }
+    }
+}
+
 bool Game::runNewGame() {
+    bool overwrite = false;
+    const int slot = chooseNewGameSlot(overwrite);
+    if (slot <= 0) {
+        return slot == 0;
+    }
+
     while (true) {
         const int choice = ui.professionMenu();
         if (choice == -1) {
@@ -88,23 +124,17 @@ bool Game::runNewGame() {
         }
 
         const SaveData save{name, profession, 1};
-        return startNewCampaign(save);
+        return startNewCampaign(slot, overwrite, save);
     }
 }
 
-bool Game::startNewCampaign(const SaveData& save) {
+bool Game::startNewCampaign(int slot, bool overwrite, const SaveData& save) {
     while (true) {
-        int slot;
-        const CreateResult result = saves.createSlot(save, slot);
-        if (result == CreateResult::Saved) {
+        const bool saved = overwrite ? saves.update(slot, save) : saves.createAt(slot, save);
+        if (saved) {
             ui.showMessage("已新建存档 " + std::to_string(slot) + "。");
             return runCampaign(slot, save);
         }
-        if (result == CreateResult::Full) {
-            ui.showMessage("存档槽已满，请读取已有存档。");
-            return true;
-        }
-
         ui.showMessage("建档失败，请检查存档目录后重试。");
         const int retry = ui.saveRetryMenu();
         if (retry == -1) {
@@ -116,18 +146,24 @@ bool Game::startNewCampaign(const SaveData& save) {
     }
 }
 
-bool Game::runLoadGame() {
-    const SaveSlots slots = saves.readSlots();
-    ui.showSaveSlots(slots);
+bool Game::showSaveSlots() const {
     bool hasSave = false;
-    for (const SaveSlot& entry : slots) {
-        if (entry.status == SaveSlotStatus::Ready) {
+    for (int slot = 1; slot <= saveSlotCount; ++slot) {
+        SaveData data;
+        if (saves.load(slot, data)) {
+            ui.showSaveSlot(slot, data);
             hasSave = true;
-            break;
+        } else {
+            ui.showSaveSlot(slot, saves.isEmpty(slot) ? "空槽" : "存档损坏或无法读取");
         }
     }
-    if (!hasSave) {
-        ui.showMessage("没有可以读取的存档，请先新建存档。");
+    return hasSave;
+}
+
+bool Game::runLoadGame() {
+    ui.showMessage("========== 存档槽位 ==========");
+    if (!showSaveSlots()) {
+        ui.showMessage("没有可以读取的存档，请先开始新游戏。");
         return true;
     }
 
@@ -139,13 +175,13 @@ bool Game::runLoadGame() {
         if (slot == 0) {
             return true;
         }
-        const SaveSlot save = saves.readSlot(slot);
-        if (save.status != SaveSlotStatus::Ready) {
+        SaveData save;
+        if (!saves.load(slot, save)) {
             ui.showMessage("这个槽位的存档无法读取，请重新选择。");
             continue;
         }
 
-        return runCampaign(slot, save.data);
+        return runCampaign(slot, save);
     }
 }
 
@@ -210,14 +246,14 @@ Game::StageResult Game::handleStageVictory(int slot, const SaveData& nextSave) c
         int targetSlot = slot;
         bool saved;
         if (choice == 3) {
-            const CreateResult result = saves.createSlot(nextSave, targetSlot);
-            if (result == CreateResult::Full) {
+            targetSlot = saves.create(nextSave);
+            if (targetSlot == 0) {
                 ui.showMessage("存档槽已满，可以更新当前存档或继续游戏。");
                 continue;
             }
-            saved = result == CreateResult::Saved;
+            saved = targetSlot > 0;
         } else {
-            saved = saves.updateSlot(slot, nextSave);
+            saved = saves.update(slot, nextSave);
         }
 
         if (saved) {

@@ -5,12 +5,15 @@
 
 class Game {
 public:
+
     Game();
     void run();
 
 private:
     bool runNewGame();
-    bool startNewCampaign(const SaveData& save);
+    bool showSaveSlots() const;
+    int chooseNewGameSlot(bool& overwrite) const;
+    bool startNewCampaign(int slot, bool overwrite, const SaveData& save);
     bool runLoadGame();
 
     bool runCampaign(int slot, const SaveData& save);

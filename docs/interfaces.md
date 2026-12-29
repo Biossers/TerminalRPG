@@ -9,6 +9,7 @@
 | ConsoleUI::mainMenu() | 返回 1 开始新游戏、2 读取存档、3 说明或 0 退出。 |
 | ConsoleUI::showSaveSlots(const std::vector<SaveSlot>& slots) | 按顺序显示全部槽位，标明空槽、不可读档或角色、职业和进度。 |
 | ConsoleUI::readSaveSlot() | 返回 1 到 10 号槽位或 0 返回。Game 再检查所选文件。 |
+| ConsoleUI::confirmSaveSlot(int slot) | 显示目标槽号，1 确认选择，0 重选，输入结束返回 -1。可读档还需确认覆盖。 |
 | ConsoleUI::confirmOverwrite(int slot, const SaveData& data) | 显示原进度，1 确认覆盖，0 重选槽位。 |
 | ConsoleUI::professionMenu() | 返回职业编号或 0 返回。Game 单独处理返回和输入结束，仅将 1 到 3 转成 ProfessionChoice。 |
 | ConsoleUI::confirmProfession(const Player&) | 显示职业属性和两项技能，返回 1 确认或 0 重新选择。 |
@@ -25,9 +26,10 @@
 | 接口 | 调用约定 |
 | --- | --- |
 | SaveManager(directory, stageCount) | 传入字符串形式的存档目录和关卡总数，由文件模块校验关卡范围。 |
+| SaveManager::getSaveSlot(int slot) | 查询单个槽位的最新状态和数据，越界返回 Unreadable。 |
 | SaveManager::getSaveSlots() | 按编号返回十个 SaveSlot，每项包含 number、state 和 data。仅 SlotState::Valid 时使用 data，Empty 表示空槽，Unreadable 表示损坏或无法读取。 |
 | SaveManager::load(int slot, SaveData& data) | 读取并校验存档。成功时填入 data，失败时返回 false 并保留 data 的原值。 |
-| SaveManager::save(int slot, const SaveData& data, bool overwriteConfirmed) | 未确认覆盖时仅写空槽，确认后仅覆盖可读档。成功返回 true。 |
+| SaveManager::save(int slot, const SaveData& data) | 由 Game 负责覆盖确认。校验槽号和进度后写入文件。成功返回 true。 |
 
 槽号范围为 1 到 10。损坏或无法读取的文件仍占用对应槽位。`SaveData` 包含名字、职业和下一关编号。每个新文件按顺序写入三行，分别为角色名、职业编号和下一关编号。职业编号为 1 战士、2 法师、3 牧师。多行、缺行、角色名为空或仅含普通空格均视为无效存档。
 

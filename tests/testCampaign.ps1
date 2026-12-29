@@ -23,7 +23,7 @@ try {
     )
     foreach ($job in 1..3) {
         $actions = $routes[$job - 1] -join '1'
-        $log = Invoke-Campaign "1${job}1A${job}${actions}0"
+        $log = Invoke-Campaign "1${job}1A${job}1${actions}0"
         $rounds = [regex]::Matches($log, '第 (\d+) 关  [^ ]+  第 1 回合')
         $numbers = ($rounds | ForEach-Object { $_.Groups[1].Value }) -join ','
         if ($numbers -ne '1,2,3,4,5,6,7,8,9,10' -or $log -notmatch '通关！A击败了熔心巨龙，完成全部 10 关。') {
@@ -32,6 +32,17 @@ try {
         Write-Output "Job $job passed"
     }
 
+    # 空槽取消或中断都不写盘。已有存档在第二次确认前保持原样。
+    foreach ($keys in '111B500', '111B5', '111B100', '111B11', '111B11000') {
+        $log = Invoke-Campaign $keys
+        if ($log -notmatch '确认选择' -or $log -match '已保存到槽位' -or
+            (Test-Path data/save_5.txt) -or ((Get-Content data/save_1.txt) -join ',') -ne 'A,1,1') {
+            throw "Confirmation failed for $keys"
+        }
+        if (($log -match '确认选择.*1\. A（战士）.*原进度无法恢复') -ne $keys.StartsWith('111B11')) {
+            throw "Unexpected overwrite prompt for $keys"
+        }
+    }
     # 三次火球术击败守卫。结算倒序显示六条，下一关从空记录开始。
     $lines = '22222100'.ToCharArray() | & $exe
     $summary = [array]::IndexOf($lines, '结算记录（最新行动在前）')
@@ -52,13 +63,13 @@ try {
     Set-Content data/save_9.txt -Encoding ASCII -Value @('Mage','2','9')
     Set-Content data/save_8.txt -Encoding ASCII -Value @('Bad','2','11')
     # 第四关胜利后覆盖原档，再选 1 应直接进入第五关。
-    $log = Invoke-Campaign '2433333241100'
+    $log = Invoke-Campaign '24333332411100'
     if ($log -notmatch '已保存到槽位 4.*1\. 休整并进入下一关.*第 5 关  王座密道') {
         throw 'Continue after save failed'
     }
     if ($log -notmatch '第 4 关  灰烬王座' -or (Get-Content data/save_4.txt)[2] -ne '5') { throw '4 -> 5 failed' }
     # 保存后按 0 回主菜单，再按 0 退出，不应自动进入第十关。
-    $log = Invoke-Campaign '2933533329100'
+    $log = Invoke-Campaign '29335333291100'
     if ($log -notmatch '已保存到槽位 9.*1\. 休整并进入下一关.*1\. 开始新游戏' -or
         $log -match '第 10 关  深渊熔炉') { throw 'Return after save failed' }
     if ((Get-Content data/save_9.txt)[2] -ne '10') { throw '9 -> 10 failed' }
@@ -69,7 +80,7 @@ try {
     $log = Invoke-Campaign '223300'
     if ((Get-Content data/save_2.txt)[2] -ne '1') { throw 'Menu return saved progress' }
     # 取消选槽后继续战斗。再保存时拒绝坏档，取消覆盖，改选第 10 槽。
-    $keys = '22332013332720'.ToCharArray() + @('10', '0')
+    $keys = '223320133327210'.ToCharArray() + @('10', '1', '0')
     $log = ($keys | & $exe) -join ' '
     if ($LASTEXITCODE -ne 0 -or $log -notmatch '存档损坏或无法读取，请选择其他槽位' -or
         $log -notmatch '已保存到槽位 10' -or (Get-Content data/save_2.txt)[2] -ne '1' -or
@@ -82,19 +93,24 @@ try {
 
     # 写入失败时取消保存，回关间菜单重选。
     Set-Content data/save_5.txt.tmp -Encoding ASCII -Value 'Busy'
-    $log = Invoke-Campaign '2233250260'
+    $log = Invoke-Campaign '223325102610'
     if ($log -notmatch '保存失败' -or (Test-Path data/save_5.txt) -or
         (Get-Content data/save_6.txt)[2] -ne '2') { throw 'Save retry failed' }
 
     # 满槽时覆盖其他有效槽位，不改动读档来源。
     Set-Content data/save_5.txt -Encoding ASCII -Value @('Full','1','1')
-    $log = Invoke-Campaign '22332110'
+    # 槽位 5 留有临时文件，覆盖失败后重试应再次确认，拒绝时保留旧档。
+    $log = Invoke-Campaign '111B5111000'
+    if ([regex]::Matches($log, '原进度无法恢复').Count -ne 2 -or
+        [regex]::Matches($log, '已选择槽位 5').Count -ne 1 -or
+        ((Get-Content data/save_5.txt) -join ',') -ne 'Full,1,1') { throw 'Retry confirmation failed' }
+    $log = Invoke-Campaign '223321110'
     if (((Get-Content data/save_1.txt) -join ',') -ne 'A,2,2' -or
         (Get-Content data/save_2.txt)[2] -ne '1') { throw 'Full slot overwrite failed' }
     Write-Output 'Save checks passed'
     # 空行和纯空格应重输，合法名字中的所有普通空格都应原样保存。
     $name = '  Dark  Knight  '
-    $keys = @('1', '1', '1', '', '   ', $name, '1', '1', '0', '0')
+    $keys = @('1', '1', '1', '', '   ', $name, '1', '1', '1', '0', '0')
     $log = ($keys | & $exe) -join ' '
     if ($LASTEXITCODE -ne 0 -or [regex]::Matches($log, '角色名不能为空').Count -ne 2 -or
         (Get-Content data/save_1.txt)[0] -cne $name) { throw 'Name input failed' }

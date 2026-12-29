@@ -41,16 +41,20 @@ bool SaveManager::isValid(const SaveData& data) const {
         && data.nextStage >= 1 && data.nextStage <= stageCount;
 }
 
+SaveSlot SaveManager::getSaveSlot(int slot) const {
+    SaveSlot result{slot, SlotState::Unreadable, {}};
+    if (load(slot, result.data)) {
+        result.state = SlotState::Valid;
+    } else if (isEmpty(slot)) {
+        result.state = SlotState::Empty;
+    }
+    return result;
+}
+
 std::vector<SaveSlot> SaveManager::getSaveSlots() const {
     std::vector<SaveSlot> slots;
     for (int number = 1; number <= saveSlotCount; ++number) {
-        SaveSlot slot{number, SlotState::Unreadable, {}};
-        if (load(number, slot.data)) {
-            slot.state = SlotState::Valid;
-        } else if (isEmpty(number)) {
-            slot.state = SlotState::Empty;
-        }
-        slots.push_back(slot);
+        slots.push_back(getSaveSlot(number));
     }
     return slots;
 }
@@ -64,11 +68,7 @@ bool SaveManager::load(int slot, SaveData& data) const {
     if (slot < 1 || slot > saveSlotCount) {
         return false;
     }
-    const std::string path = fileName(slot);
-    if (fileType(path) != fs::file_type::regular) {
-        return false;
-    }
-    std::ifstream file(path, std::ios::binary);
+    std::ifstream file(fileName(slot), std::ios::binary);
     if (!file) {
         return false;
     }
@@ -100,20 +100,11 @@ bool SaveManager::load(int slot, SaveData& data) const {
     return true;
 }
 
-bool SaveManager::save(int slot, const SaveData& data, bool overwriteConfirmed) const {
-    // 重试时也要检查槽位，避免原本的空槽已被占用。
-    if (!overwriteConfirmed) {
-        return isEmpty(slot) && write(slot, data);
-    }
-
-    SaveData current;
-    return load(slot, current) && write(slot, data);
-}
-
-bool SaveManager::write(int slot, const SaveData& data) const {
-    if (!isValid(data)) {
+bool SaveManager::save(int slot, const SaveData& data) const {
+    if (slot < 1 || slot > saveSlotCount || !isValid(data)) {
         return false;
     }
+
     std::error_code error;
     fs::create_directories(directory, error);
     if (error) {

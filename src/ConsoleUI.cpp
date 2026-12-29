@@ -40,6 +40,11 @@ int ConsoleUI::readSaveSlot() const {
     return readChoice("请输入列表里的槽号，0 返回：", saveSlotCount);
 }
 
+int ConsoleUI::confirmSaveSlot(int slot) const {
+    std::cout << "已选择槽位 " << slot << "。";
+    return readChoice("1 确认选择，0 重选槽位：", 1);
+}
+
 int ConsoleUI::confirmOverwrite(int slot, const SaveData& data) const {
     showSaveSlot(slot, data);
     return readChoice("确认后将覆盖此存档，原进度无法恢复。1 确认，0 重选槽位：", 1);

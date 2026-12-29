@@ -21,17 +21,18 @@ public:
     int confirmProfession(const Player& preview) const;  // 展示职业属性和技能，询问是否选用。
     std::string readCharacterName() const;  // 读取角色名，保留名字中的空格。
     void showCharacterSummary(const std::string& name, ProfessionChoice profession) const;  // 显示角色名和职业。
-
+    
     BattleAction battleMenu(const Player& player) const;  // 显示战斗菜单并读取玩家行动。
     void showBattleState(int stageNumber, const std::string& stageName, unsigned int round,
-                         const Player& player, const Enemy& enemy, EnemyIntent intent,
-                         const std::vector<std::string>& messages) const;  // 显示关卡、回合、双方状态和敌人意图。
+                        const Player& player, const Enemy& enemy, EnemyIntent intent,
+                        const std::vector<std::string>& messages) const;  // 显示关卡、回合、双方状态和敌人意图。
     void showBattleSummary(const std::vector<std::string>& messages) const;  // 从最新一条开始显示战斗记录。
     void showCharacterDetails(const Character& character) const;  // 显示角色的攻防属性和当前状态。
 
     int stageMenu() const;  // 询问继续闯关、保存还是返回主菜单。
     void showSaveSlots(const std::vector<SaveSlot>& slots) const;  // 列出所有存档槽位及其状态。
     int readSaveSlot() const;  // 读取槽号，选 0 返回。
+    int confirmSaveSlot(int slot) const;  // 确认目标槽位，选 0 重选。
     int confirmOverwrite(int slot, const SaveData& data) const;  // 显示原存档并询问是否覆盖。
     int saveRetryMenu() const;  // 保存失败时询问是否重试。
     void showMessage(const std::string& message) const;  // 显示一条提示。

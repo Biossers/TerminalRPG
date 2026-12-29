@@ -11,11 +11,9 @@ public:
 
 private:
     bool runNewGame();  // 创建角色并保存，成功后进入第一关。
-    int chooseAndSaveSlot(const SaveData& save);  // 选槽保存，成功返回槽号，取消返回 0，输入结束返回 -1。
+    int save(const SaveData& progress);  // 选槽保存，成功返回槽号，取消返回 0，输入结束返回 -1。
     bool runLoadGame();  // 选择存档并从记录的关卡继续。
-
-    bool runCampaign(SaveData save);  // 从指定关卡开始闯关，处理战斗结果和关间选择。
-
+    bool runCampaign(SaveData progress);  // 从指定关卡开始闯关，处理战斗结果和关间选择。
     ConsoleUI ui;
     SaveManager saves;
 };

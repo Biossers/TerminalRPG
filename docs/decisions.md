@@ -27,3 +27,4 @@
 | 2026-12-28 | 用 SaveSlot 和 SlotState 表示槽位 | SaveManager 提供完整列表，ConsoleUI 显示，Game 控制选槽和确认。枚举避免空槽和可读状态冲突。 |
 | 2026-12-29 | 保存时先确认槽号，可读档再次确认覆盖 | Game::save 组织交互，ConsoleUI 显示并读取选择，SaveManager::save 合并原 write 的临时文件写入逻辑。 |
 | 2026-12-29 | Game 在选槽和重试时调用 getSaveSlot，save 只接收槽号和进度 | 覆盖确认由 Game 处理，单实例运行，确认后到写入前不再复查文件。 |
+| 2026-12-29 | Battle 构造时绑定 Game 的 ConsoleUI 常引用 | 战斗期间共用同一界面，run 和 takePlayerAction 无需重复传参。 |

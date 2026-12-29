@@ -59,6 +59,8 @@
 
 ## 战斗
 
-Battle::run(int, const std::string&, Player&, Enemy&, const ConsoleUI&) 接收关卡编号、关卡名称、玩家和敌人，以引用使用对象。返回胜利、战败或撤退。输入结束时返回 BattleResult::InputEnded。
+Battle::Battle(const ConsoleUI& ui) 保存 Game 界面的常引用，界面须在 Battle 使用期间保持有效。
+
+Battle::run(int, const std::string&, Player&, Enemy&) 接收关卡编号、关卡名称、玩家和敌人，以引用使用对象。返回胜利、战败或撤退。输入结束时返回 BattleResult::InputEnded。
 
 dealDamage() 扣除护盾和生命后返回伤害说明。Battle::run() 每场开始清空记录，私有函数 addMessage() 按行保存最近六条。两个界面函数通过 const std::vector<std::string>& 读取记录。ConsoleUI::showBattleState 按原顺序显示日志，ConsoleUI::showBattleSummary 复制并反转记录，把最新行动显示在前。

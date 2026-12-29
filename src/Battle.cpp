@@ -8,16 +8,17 @@
 #include <sstream>
 #include <string>
 
+Battle::Battle(const ConsoleUI& ui) : ui(ui) {}
+
 BattleResult Battle::run(int stageNumber, const std::string& stageName,
-                         Player& player, Enemy& enemy,
-                         const ConsoleUI& ui) {
+                         Player& player, Enemy& enemy) {
     messages.clear();
 
     for (unsigned int round = 1; player.isAlive() && enemy.isAlive(); ++round) {
         const EnemyIntent intent = enemy.planAction(round);
         ui.showBattleState(stageNumber, stageName, round, player, enemy, intent, messages);
 
-        const TurnResult result = takePlayerAction(player, enemy, ui);
+        const TurnResult result = takePlayerAction(player, enemy);
         if (result == TurnResult::Retreated) {
             return BattleResult::Retreated;
         }
@@ -45,8 +46,7 @@ BattleResult Battle::run(int stageNumber, const std::string& stageName,
     return player.isAlive() ? BattleResult::Victory : BattleResult::Defeat;
 }
 
-Battle::TurnResult Battle::takePlayerAction(Player& player, Enemy& enemy,
-                                            const ConsoleUI& ui) {
+Battle::TurnResult Battle::takePlayerAction(Player& player, Enemy& enemy) {
     // 查看状态或行动失败时允许重选，保留旧护盾和本轮敌人的意图。
     while (true) {
         const BattleAction action = ui.battleMenu(player);

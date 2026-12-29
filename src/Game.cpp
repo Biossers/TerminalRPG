@@ -201,11 +201,11 @@ bool Game::runCampaign(SaveData progress) {
     auto player = createPlayer(progress.profession, progress.name);
     ui.showCharacterSummary(progress.name, progress.profession);
 
-    Battle battle;
+    Battle battle(ui);
     while (progress.nextStage <= stageCount) {
         const Stage& stage = stages[progress.nextStage - 1];
         Enemy enemy(stage.enemyName, stage.stats, stage.pattern);
-        const BattleResult result = battle.run(progress.nextStage, stage.name, *player, enemy, ui);
+        const BattleResult result = battle.run(progress.nextStage, stage.name, *player, enemy);
         if (result == BattleResult::InputEnded) {
             return false;
         }

@@ -51,7 +51,7 @@
 1. `main()` 创建 `Game game;` 并调用 `game.run()` 进入主菜单。`Game()` 将当前工作目录下的 `data` 和关卡总数传给存档管理器。
 2. 选择「开始新游戏」时，先选职业并输入名字，再由 `Game::save()` 处理选槽、覆盖确认和写入重试。`SaveManager` 写入所选槽位后，`Game` 才进入第 1 关。选择「读取存档」时，玩家从列表选槽号，`SaveManager` 读出角色信息，`Game` 恢复角色和关卡。
 3. `Profession.cpp` 中的 `createPlayer()` 根据职业创建 `Warrior`、`Mage` 或 `Priest`。这三个类都继承 `Player`，每个玩家对象持有两个技能。`Game` 用同一套流程操作这些职业。
-4. `Game::runCampaign()` 按关卡表创建当前敌人，交给 `Battle::run()`。关卡循环使用按值传入的 `progress.nextStage`。非末关胜利后先将本局关号加一，再显示菜单。选择保存时调用 `save()`，保存失败可重试。
+4. `Game::runCampaign()` 在关卡循环前创建 `Battle battle(ui);`，各关共用 Game 的界面。每关按关卡表创建当前敌人，交给 `Battle::run()`。关卡循环使用按值传入的 `progress.nextStage`。非末关胜利后先将本局关号加一，再显示菜单。选择保存时调用 `save()`，保存失败可重试。
 
 ### 2. 一回合怎么走
 
